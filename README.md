@@ -31,6 +31,12 @@ Then give it your playlist: put a `.m3u` or `.m3u8` file on a FAT32 USB stick, o
 
 The playlist is kept unencrypted on the head unit. Its addresses usually hold the key of your subscription, so do not share it.
 
+## If something does not work
+
+**Settings**, **Save a report to USB** writes `UpaTV-report.txt` to a stick. [Open an issue](https://github.com/paveurba/sensusiptv/issues) with it, your car's model and year, and the IHU version. Never post your playlist or its address: they hold the key of your subscription.
+
+Known: HD channels may freeze at times; standard ones play well.
+
 ## Building
 
 You need Python 3.9 or newer and `pip install ziglang`. The tests also need ffmpeg and `PySide6-Essentials`; test_decoder.py also `unicorn` and `capstone`.

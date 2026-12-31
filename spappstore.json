@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "UpaTV",
-  "discoverable": false,
+  "discoverable": true,
   "apps": [
     {
       "id": "0x0000005C",
