@@ -1,4 +1,4 @@
-"""core.py - runs build/host/plexcore.exe on a stand-in unit for the tests"""
+"""core.py - runs build/host/iptvcore.exe on a stand-in unit for the tests"""
 import json
 import os
 import shutil
@@ -10,8 +10,8 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXE = os.path.join(HERE, "build", "host", "plexcore.exe")
-APP = os.path.join("HDD3", "Qt", "0x0000005A")
+EXE = os.path.join(HERE, "build", "host", "iptvcore.exe")
+APP = os.path.join("HDD3", "Qt", "0x0000005C")
 
 
 def free_port():
@@ -23,10 +23,10 @@ def free_port():
 
 
 class Core:
-    def __init__(self, tv, root=None, dump=False, speed=1, more=()):
+    def __init__(self, root=None, dump=False, speed=1, more=()):
         self.own = root is None
-        self.root = root or tempfile.mkdtemp(prefix="sensusplex-")
-        self.tv, self.speed, self.p, self.more = tv, speed, None, list(more)
+        self.root = root or tempfile.mkdtemp(prefix="sensusiptv-")
+        self.speed, self.p, self.more = speed, None, list(more)
         app = os.path.join(self.root, APP, "app")
         os.makedirs(app, exist_ok=True)
         shutil.copy(os.path.join(HERE, "content", "cacert.pem"), app)
@@ -37,7 +37,7 @@ class Core:
 
     def start(self):
         self.port = free_port()
-        a = [EXE, "--root", self.root, "--port", str(self.port), "--plextv", self.tv, "--speed", str(self.speed)] + self.more
+        a = [EXE, "--root", self.root, "--port", str(self.port), "--speed", str(self.speed)] + self.more
         if self.dump:
             a += ["--dump", "\\dump"]
         self.p = subprocess.Popen(a, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -79,7 +79,7 @@ class Core:
 
     def log(self):
         try:
-            with open(self.file("plex.log"), encoding="utf-8", errors="replace") as f:
+            with open(self.file("app.log"), encoding="utf-8", errors="replace") as f:
                 return f.read()
         except OSError:
             return ""

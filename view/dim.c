@@ -19,34 +19,14 @@ static void *reach(void)
   return dim;
 }
 
-#define SIDE 200
-static void fetch(hc *c, const char *from, char *path, u32 cap)      /* the cover as a file; "" if there is none */
-{
-  static int turn;
-  st_buf b;
-  path[0] = 0;
-  if (!from[0]) return;
-  sb_init(&b);
-  if (!lib_cover(c, from, SIDE, SIDE, &b) && !b.failed && b.len < 153600) {
-    char p[340];
-    turn ^= 1;                                         /* another name each time: the display may keep a picture by its name */
-    st_fmt(p, sizeof p, "%s\\cover%d.png", g_data, turn);
-    if (!pl_write_all(p, b.p, b.len)) st_copy(path, cap, p);
-  }
-  sb_free(&b);
-}
-
 static void show(void *unused)
 {
   static player_now now, want;
-  static char cover[340];
-  static hc c;
   void *dim = 0;
   int left = 0, was_ours = 0;
   u32 at = 0, wait = 0;
   (void)unused;
   touch_stack(8);
-  hc_init(&c, 12000, 0, 0);
   for (;; Sleep(300)) {
     int ours = sound_ours;
     if (ours && !was_ours && want.kind) left = 2;      /* the car may have shown another's meanwhile */
@@ -55,13 +35,12 @@ static void show(void *unused)
     player_showing(&now);
     if (!g_set.display) memset(&now, 0, sizeof now);
     if (memcmp(&now, &want, sizeof now)) {
-      if (!st_eq(now.cover, want.cover)) { fetch(&c, now.cover, cover, sizeof cover); hc_close(&c); }
       want = now; left = 2;                            /* The car drops an update while it is busy with the last one, and says nothing: so each goes twice */
       if (wait > 700) wait = 700;
     }
     if (!left || GetTickCount() - at < wait) continue;
     if (!dim && !(dim = reach())) return;
-    text t[5] = { text_of(want.kind ? "Plex" : ""), text_of(want.artist), text_of(want.kind == 2 ? want.album : ""), text_of(want.title), text_of(want.kind ? cover : "") };
+    text t[5] = { text_of(want.kind ? "TV" : ""), text_of(want.group), text_of(""), text_of(want.title), text_of("") };
     int ok = tell(dim, &t[0], &t[1], &t[2], &t[3], &t[4]) & 0xFF;
     if (ok) left--; else LOG("[dim] not taken");
     at = GetTickCount(); wait = !ok ? 5000 : left ? 3000 : 700;

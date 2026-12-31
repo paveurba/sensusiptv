@@ -1,13 +1,14 @@
-// the keyboard on the screen: the unit offers apps none. The server finds words with accents without them
+// the keyboard on the screen: the unit offers apps none. Search finds letters with marks without them
 import QtQuick 2.0
 
 Column {
     id: keys
     property int high: 60
+    property bool address: false                  // with the signs of addresses
     signal press(string key)
     spacing: 7
     Repeater {
-        model: [["1","2","3","4","5","6","7","8","9","0"], ["q","w","e","r","t","y","u","i","o","p"], ["a","s","d","f","g","h","j","k","l","'"], ["z","x","c","v","b","n","m","SPACE","DEL"]]
+        model: (keys.address ? [[".","/",":","-","_","?","=","&","%","@"]] : []).concat([["1","2","3","4","5","6","7","8","9","0"], ["q","w","e","r","t","y","u","i","o","p"], ["a","s","d","f","g","h","j","k","l","'"], ["z","x","c","v","b","n","m",keys.address ? "~" : "SPACE","DEL"]])
         Row {
             id: line
             property var row_: modelData

@@ -1,4 +1,5 @@
 /* route_ihu.c - the way to the internet through a phone, on the IHU only. */
+#if defined(ST_IHU) || defined(_WIN32)              /* elsewhere: posix.c */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "platform/win.h"
@@ -94,4 +95,5 @@ int add_host_route(u32 dest)
   pl_log("route to %u.%u.%u.%u via %s refused (error %u)", (u32)d[0], (u32)d[1], (u32)d[2], (u32)d[3], gs, (u32)r);
   return -1;
 }
+#endif
 #endif

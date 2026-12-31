@@ -6,12 +6,12 @@
 inline void *operator new(unsigned int, void *p) { return p; }
 
 extern const QMetaObject *const qobject_meta_import __asm__("__imp_?staticMetaObject@QObject@@2UQMetaObject@@B");
-extern "C" wchar_t g_base[260];                      /* the package folder, "\\HDD3\\Qt\\0x0000005A\\" */
+extern "C" wchar_t g_base[260];                      /* the package folder, "\\HDD3\\Qt\\0x0000005C\\" */
 
 /* shell.cpp */
-class PlexShell;
-PlexShell *shell_start(QQuickView *view);            /* before the QML is loaded */
-void shell_qml_loaded(PlexShell *shell);             /* after it */
+class TvShell;
+TvShell *shell_start(QQuickView *view);            /* before the QML is loaded */
+void shell_qml_loaded(TvShell *shell);             /* after it */
 
 /* permit.cpp, all on the window's thread */
 void permit_start();

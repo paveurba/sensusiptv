@@ -1,7 +1,6 @@
 /* api.c - the core's address for the screens: HTTP on 127.0.0.1, one request for each connection.
- *   GET  /api/state /api/queue /api/log                       at once
- *   GET  /api/home /api/list /api/item /api/search /img       from the server: a few threads of their own wait for it
- *   POST /api/<what>       see post() below; each stands for one function of app.h */
+ *   GET  /api/state /api/groups /api/list /api/log
+ *   POST /api/<what>       see post() below; each stands for one function of app.h. None of them waits for the network */
 #include "app.h"
 #include "platform/platform.h"
 
@@ -61,8 +60,8 @@ static void answer(int s, st_buf *b, int status, const char *type)
 static void state(st_buf *b)
 {
   sb_str(b, "{\"version\":\"" ST_VERSION "\",");
-  plex_json(b);
-  sb_fmt(b, ",\"set\":{\"quality\":%d,\"next\":%d,\"display\":%d,\"subs\":%d,\"decoder\":%d,\"stands\":%d},\"play\":", g_set.quality, g_set.next, g_set.display, g_set.subs, g_set.decoder, g_set.stands);
+  tv_json(b);
+  sb_fmt(b, ",\"set\":{\"quality\":%d,\"display\":%d,\"decoder\":%d,\"stands\":%d},\"play\":", g_set.quality, g_set.display, g_set.decoder, g_set.stands);
   player_json(b);
   sb_str(b, "}");
 }
@@ -71,7 +70,7 @@ static void log_json(st_buf *b)
 {
   char p[340], *text;
   u32 n = 0, from;
-  st_fmt(p, sizeof p, "%s\\plex.log", g_data);
+  st_fmt(p, sizeof p, "%s\\app.log", g_data);
   text = pl_read_all(p, &n, 1u << 20);
   from = n > 6000 ? n - 6000 : 0;
   while (text && from && from < n && text[from - 1] != '\n') from++;
@@ -79,94 +78,34 @@ static void log_json(st_buf *b)
   pl_free(text);
 }
 
-/* ---- what has to wait for the server ---- */
-#define WAITERS 5
-#define LINE 48
-typedef struct { int s; char text[1500]; } waiting;    /* path 0 query 0 */
-static waiting *line; static u32 line_in, line_out;
-
-static int slow(const char *path)
-{
-  static const char *const S[] = { "/img", "/api/home", "/api/list", "/api/item", "/api/search", "/api/play", "/api/watched", "/api/stream" };
-  u32 i;
-  for (i = 0; i < sizeof S / sizeof *S; i++) if (st_eq(path, S[i])) return 1;
-  return 0;
-}
-
-static void serve_slow(hc *c, int s, const char *path, const char *q)
-{
-  static pl_mutex one;                                 /* what changes the queue: one after the other */
-  char a[1200], k[40];
-  const char *e = 0, *type = 0;
-  st_buf b;
-  sb_init(&b);
-  if (!one) { pl_lock(); if (!one) one = pl_mutex_new(); pl_unlock(); }
-  if (st_eq(path, "/img")) {
-    query(q, "u", a, sizeof a);
-    e = lib_cover(c, a, number(q, "w", 0), number(q, "h", 0), &b);
-    if (e) { sb_free(&b); sb_init(&b); answer(s, &b, 404, "text/plain"); return; }
-    type = "image/png";
-  } else if (st_eq(path, "/api/home")) e = lib_home(c, &b);
-  else if (st_eq(path, "/api/list")) { query(q, "path", a, sizeof a); e = lib_list(c, a, (u32)number(q, "start", 0), (u32)number(q, "size", 60), &b); }
-  else if (st_eq(path, "/api/item")) { query(q, "id", k, sizeof k); e = lib_item(c, k, &b); }
-  else if (st_eq(path, "/api/search")) { query(q, "q", a, 200); e = lib_search(c, a, &b); }
-  else if (st_eq(path, "/api/watched")) { query(q, "id", k, sizeof k); e = lib_watched(c, k, number(q, "on", 1)); if (!e) result(&b, 0); }
-  else {
-    pl_take(one);
-    if (st_eq(path, "/api/play")) { query(q, "id", k, sizeof k); query(q, "list", a, sizeof a); e = player_play(k, a, number(q, "ms", -1), number(q, "shuffle", 0)); }
-    else e = player_stream(number(q, "audio", -1), number(q, "subtitle", -1));
-    pl_give(one);
-    if (!e) result(&b, 0);
-  }
-  if (e) result(&b, e);
-  answer(s, &b, 200, type);
-}
-
-static void waiter(void *unused)
-{
-  hc *c = pl_alloc(sizeof *c);
-  waiting *w = pl_alloc(sizeof *w);
-  u32 used = 0;
-  (void)unused;
-  if (!c || !w) return;
-  hc_init(c, 12000, 0, 0);
-  for (;;) {
-    int got = 0;
-    pl_lock();
-    if (line_in != line_out) { *w = line[line_out++ % LINE]; got = 1; }
-    pl_unlock();
-    if (got) { serve_slow(c, w->s, w->text, w->text + st_len(w->text) + 1); used = pl_ticks(); continue; }
-    if (c->sock >= 0 && pl_ticks() - used > 20000) hc_close(c);      /* nobody looks for more: the connection is let go */
-    pl_sleep(15);
-  }
-}
-
 /* ---- what is done at once ---- */
-static int get(const char *path, st_buf *b)
+static int get(const char *path, const char *q, st_buf *b)
 {
+  char g[200], w[200];
+  const char *e = 0;
   if (st_eq(path, "/api/state")) state(b);
-  else if (st_eq(path, "/api/queue")) player_queue_json(b);
   else if (st_eq(path, "/api/log")) log_json(b);
+  else if (st_eq(path, "/api/groups")) e = tv_groups(b);
+  else if (st_eq(path, "/api/list")) { query(q, "g", g, sizeof g); query(q, "q", w, sizeof w); e = tv_list(g, w, (u32)number(q, "start", 0), (u32)number(q, "size", 60), b); }
   else return 0;
+  if (e) result(b, e);
   return 1;
 }
 
 static const char *post(const char *path, const char *q, int *known)
 {
-  char a[80], b[40];
+  static char a[URL_MOST];                             /* one thread serves them all */
+  char b[200], c[200];
   *known = 1;
 #define IS(p) st_eq(path, "/api/" p)
-  if (IS("signin")) return plex_signin(1);
-  if (IS("signin/stop")) return plex_signin(0);
-  if (IS("signout")) return plex_signout();
-  if (IS("server")) { query(q, "id", a, sizeof a); return plex_server(a); }
-  if (IS("user")) { query(q, "id", a, sizeof a); query(q, "pin", b, sizeof b); return plex_user(a, b); }
-  if (IS("refresh")) return plex_refresh();
+  if (IS("play")) { query(q, "g", b, sizeof b); query(q, "q", c, sizeof c); return player_play((u32)number(q, "k", 0), (u32)number(q, "s", 0), b, c); }
   if (IS("act")) { query(q, "what", b, sizeof b); return player_act(b); }
-  if (IS("jump")) return player_jump(number(q, "n", -1));
-  if (IS("seek")) return player_seek((u32)number(q, "ms", 0));
-  if (IS("repeat")) return player_repeat(number(q, "how", 0));
-  if (IS("set")) { query(q, "key", a, sizeof a); query(q, "value", b, sizeof b); return settings_put(a, b); }
+  if (IS("sound")) return player_stream(number(q, "n", -1));
+  if (IS("favourite")) return tv_favourite((u32)number(q, "k", 0), (u32)number(q, "s", 0), number(q, "on", 1));
+  if (IS("source")) { query(q, "url", a, sizeof a); return tv_source(a); }
+  if (IS("usb")) return tv_usb();
+  if (IS("refresh")) return tv_refresh();
+  if (IS("set")) { query(q, "key", b, sizeof b); query(q, "value", c, sizeof c); return settings_put(b, c); }
 #ifndef ST_IHU
   if (IS("test")) { int v = number(q, "parked", -1); if (v >= 0) player_parked(v); v = number(q, "ours", -1); if (v >= 0) player_sound(v); v = number(q, "pictures", -1); if (v >= 0) player_pictures(v); return 0; }
 #endif
@@ -188,21 +127,8 @@ static void handle(int s, char *req)
   for (q = path; *q && *q != '?'; q++) {}
   if (*q) *q++ = 0;
   sb_init(&out);
-  if (slow(path)) {
-    int put = 0;
-    pl_lock();
-    if (line_in - line_out < LINE && (u32)(end - path) + 2 < sizeof line->text) {
-      waiting *w = &line[line_in % LINE];
-      w->s = s; memset(w->text, 0, sizeof w->text);
-      memcpy(w->text, path, (u32)(end - path) + 1);
-      if (*q == 0) w->text[st_len(path) + 1] = 0;
-      line_in++; put = 1;
-    }
-    pl_unlock();
-    if (put) return;
-    result(&out, "One moment, please."); status = 503;
-  } else if (is_post) { const char *e = post(path, q, &known); result(&out, e); if (!known) status = 404; }
-  else if (!get(path, &out)) { status = 404; result(&out, "There is nothing at that address."); }
+  if (is_post) { const char *e = post(path, q, &known); result(&out, e); if (!known) status = 404; }
+  else if (!get(path, q, &out)) { status = 404; result(&out, "There is nothing at that address."); }
   answer(s, &out, status, 0);
 }
 
@@ -216,9 +142,6 @@ int api_serve(u16 port)
   int ls = pl_listen_loopback(port), i;
   if (ls < 0) { pl_log("cannot listen on 127.0.0.1:%u", (u32)port); return -1; }
   for (i = 0; i < CONNS; i++) if (!(conns[i] = pl_alloc(sizeof(conn)))) return -1;
-  line = pl_alloc(LINE * sizeof *line);
-  if (!line) return -1;
-  for (i = 0; i < WAITERS; i++) pl_thread(waiter, 0);
   pl_log("listening on 127.0.0.1:%u", (u32)port);
   /* Qt opens more connections than it uses, and keeps the others for later. So all of them are watched at the same time: waiting for one that
      says nothing would hold up the buttons */

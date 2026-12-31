@@ -56,7 +56,7 @@ def write(path, sent): open(path, "wb").write(b"".join(struct.pack("<I", len(s))
 def host():
     exe, o = os.path.join(OUT, "decoder.exe"), os.path.join(ROOT, "build", "host")
     ff = [os.path.join(o, "ffmpeg", os.path.splitext(os.path.basename(f))[0] + ".o") for f in build.ffmpeg_sources(False)]
-    subprocess.check_call(toolchain.zig("cc") + ["-mcpu=baseline", "-O2", "-w", "-fno-sanitize=undefined", "-I", os.path.join(ROOT, "core"), "-o", exe, os.path.join(HERE, "decoder_main.c"), os.path.join(ROOT, "core", "media", "own.c")] + ff)
+    subprocess.check_call((["/usr/bin/clang", "-D_FORTIFY_SOURCE=0", "-D_time64=time"] if sys.platform == "darwin" else toolchain.zig("cc") + ["-mcpu=baseline"]) + ["-O2", "-w", "-fno-sanitize=undefined", "-I", os.path.join(ROOT, "core"), "-o", exe, os.path.join(HERE, "decoder_main.c"), os.path.join(ROOT, "core", "media", "own.c")] + ff)
     return exe
 
 
@@ -83,7 +83,7 @@ def damage(exe, k, name, sent, seconds):
 
 def arm_exe():
     d = os.path.join(OUT, "arm"); os.makedirs(d, exist_ok=True); tc = toolchain.Ihu(build.SDK, d)
-    tc.imports("coredll", [os.path.join(build.SDK, "spec", "coredll.spec"), os.path.join(ROOT, "ihu", "coredll_plex.spec")])
+    tc.imports("coredll", [os.path.join(build.SDK, "spec", "coredll.spec"), os.path.join(ROOT, "ihu", "coredll_iptv.spec")])
     objs = [os.path.join(ROOT, "build", "ihu", "ffmpeg", os.path.splitext(os.path.basename(f))[0] + ".o") for f in build.ffmpeg_sources(True)]
     for f in (os.path.join(HERE, "decoder_main.c"), os.path.join(ROOT, "core", "media", "own.c")):
         o = os.path.join(d, os.path.basename(f)[:-2] + ".o"); objs.append(o)

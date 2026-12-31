@@ -1,4 +1,5 @@
 /* sockets.c - TCP connections, used the same way on the IHU and on a PC. */
+#if defined(ST_IHU) || defined(_WIN32)              /* elsewhere: posix.c */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "platform/win.h"
@@ -229,3 +230,4 @@ int pl_recv(int s, void *buf, u32 n, u32 timeout_ms)
 }
 
 void pl_closesock(int s) { closesocket((SOCKET)s); }
+#endif

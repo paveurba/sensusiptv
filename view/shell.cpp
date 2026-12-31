@@ -7,14 +7,14 @@
  * meta-object written out by hand below (what moc would generate for a class with seven slots). */
 #include "view.h"
 
-/* ---- meta-object of PlexShell ------------------------------------------------ */
+/* ---- meta-object of TvShell ------------------------------------------------ */
 
 static const struct {
   QByteArrayData data[9];
   char chars[65];
 } shell_strings = {
   { /* offset = where the text starts, counted from its own entry */
-    { -1, 9, 0, 9 * 16 - 0 * 16 + 0 },      /* 0 "PlexShell" */
+    { -1, 9, 0, 9 * 16 - 0 * 16 + 0 },      /* 0 "IptvShell" */
     { -1, 6, 0, 9 * 16 - 1 * 16 + 10 },      /* 1 "onWill" */
     { -1, 0, 0, 9 * 16 - 2 * 16 + 17 },      /* 2 "" */
     { -1, 5, 0, 9 * 16 - 3 * 16 + 18 },      /* 3 "onDid" */
@@ -24,7 +24,7 @@ static const struct {
     { -1, 7, 0, 9 * 16 - 7 * 16 + 49 },      /* 7 "onPlace" */
     { -1, 6, 0, 9 * 16 - 8 * 16 + 57 },      /* 8 "onDraw" */
   },
-  "PlexShell\0onWill\0\0onDid\0onFrame\0onFull\0onCommand\0onPlace\0onDraw\0"
+  "IptvShell\0onWill\0\0onDid\0onFrame\0onFull\0onCommand\0onPlace\0onDraw\0"
 };
 
 static const unsigned shell_data[] = {
@@ -50,7 +50,7 @@ static const unsigned shell_data[] = {
   0
 };
 
-class PlexShell;
+class TvShell;
 static void shell_static_metacall(QObject *o, QMetaObject::Call c, int id, void **a);
 static QMetaObject shell_meta = { { 0 /* QObject's, set at start */, &shell_strings, shell_data, shell_static_metacall, 0, 0 } };
 
@@ -94,16 +94,16 @@ static bool same(const char *a, const char *b) { while (*a && *a == *b) a++, b++
 
 /* ---- the handshake --------------------------------------------------------------- */
 
-class PlexShell : public QObject {
+class TvShell : public QObject {
 public:
   QQuickView *const view;
 
-  PlexShell(QQuickView *v, QIVIBuiltInSystemUI *ui)
+  TvShell(QQuickView *v, QIVIBuiltInSystemUI *ui)
     : QObject(0), view(v), sysui(ui), timer(0), ticks(0), changing(false), allowed(false), loaded(false), frames(0), blank(0), beat(0), beats(0),
       described(0), told_keys(0), pressed(0), shown(-1), px(0), py(0), pw(0), ph(0), last(), showing() { }
 
   const QMetaObject *metaObject() const override { return &shell_meta; }
-  void *qt_metacast(const char *name) override { return name && same(name, "PlexShell") ? this : QObject::qt_metacast(name); }
+  void *qt_metacast(const char *name) override { return name && same(name, "IptvShell") ? this : QObject::qt_metacast(name); }
   int qt_metacall(QMetaObject::Call c, int id, void **a) override
   {
     id = QObject::qt_metacall(c, id, a);
@@ -231,7 +231,7 @@ public:
     for (; n.title[i] && i < 56; i++) t[i] = n.title[i];
     while (i && n.title[i] && ((unsigned char)n.title[i] & 0xC0) == 0x80) i--;      /* not through the middle of a letter */
     t[i] = 0;
-    if (!n.kind || !t[0] || MultiByteToWideChar(65001, 0, t, -1, w, 64) <= 0) wsprintfW(w, L"Plex");
+    if (!n.kind || !t[0] || MultiByteToWideChar(65001, 0, t, -1, w, 64) <= 0) wsprintfW(w, L"IPTV");
     if (sysui) describe(sysui, true, w);
   }
 
@@ -297,7 +297,7 @@ private:
 
 static void shell_static_metacall(QObject *o, QMetaObject::Call c, int id, void **a)
 {
-  PlexShell *s = static_cast<PlexShell *>(o);
+  TvShell *s = static_cast<TvShell *>(o);
   if (c != QMetaObject::InvokeMetaMethod) return;
   if (id == 0) s->onWill();
   else if (id == 1) s->onDid();
@@ -342,11 +342,11 @@ static bool load_ivi()
 
 /* ---- setting it up ------------------------------------------------------------------- */
 
-PlexShell *shell_start(QQuickView *view)
+TvShell *shell_start(QQuickView *view)
 {
   QIVIBuiltInSystemUI *sysui = load_ivi() ? new (ihu_alloc(1024)) QIVIBuiltInSystemUI() : 0;
   shell_meta.d.superdata = qobject_meta_import;
-  PlexShell *shell = new (ihu_alloc(sizeof(PlexShell) + 64)) PlexShell(view, sysui);
+  TvShell *shell = new (ihu_alloc(sizeof(TvShell) + 64)) TvShell(view, sysui);
   view->object()->installEventFilter(shell);
   link_signal(view->object(), "2frameSwapped()", shell, "1onFrame()", "frameSwapped");
   if (screen_start()) link_signal(view->object(), "2afterRendering()", shell, "1onDraw()", "afterRendering", Qt::DirectConnection);
@@ -360,7 +360,7 @@ PlexShell *shell_start(QQuickView *view)
   return shell;
 }
 
-void shell_qml_loaded(PlexShell *shell)
+void shell_qml_loaded(TvShell *shell)
 {
   QObject *root = reinterpret_cast<QObject *>(shell->view->rootObject());
   if (root) {

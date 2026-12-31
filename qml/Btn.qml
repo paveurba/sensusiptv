@@ -13,7 +13,7 @@ Rectangle {
     signal clicked()
     width: kind === "icon" ? 68 : Math.max(110, row.width + 40); height: 68; radius: kind === "icon" ? width / 2 : 34
     opacity: on ? 1 : 0.35
-    color: kind === "fill" ? (touch.pressed ? "#c9921a" : app.accent) : kind === "icon" ? (touch.pressed ? "#444746" : lit ? "#4a3a12" : "transparent") : touch.pressed ? "#5a5d5f" : lit ? "#4a3a12" : "#303134"
+    color: kind === "fill" ? (touch.pressed ? "#3a9ccc" : app.accent) : kind === "icon" ? (touch.pressed ? "#444746" : lit ? app.lit : "transparent") : touch.pressed ? "#5a5d5f" : lit ? app.lit : "#303134"
     Row {
         id: row
         anchors.centerIn: parent; spacing: 10

@@ -1,7 +1,6 @@
-/* client.c - HTTPS on BearSSL (the connection as in Homebrew, Weather and Lichess, which work in the car).
+/* client.c - HTTP, and HTTPS on BearSSL (the connection as in Homebrew, Weather and Plex, which work in the car).
  *
- * A server at somebody's home is reached under a name such as 1-2-3-4.<letters>.plex.direct, for which it has a proper certificate;
- * the address is in the name, so no name server is asked. Certificates are checked against cacert.pem and the host's name.
+ * Certificates are checked against cacert.pem and the host's name.
  * Neither names nor addresses go to the log: any app on the unit can read that. */
 #include "util/util.h"
 #include "platform/platform.h"
@@ -34,20 +33,6 @@ int hc_to(hc *c, const char *base)
   if (c->sock >= 0 && (!st_ieq(host, c->host) || port != c->port || plain != c->plain)) hc_close(c);
   st_copy(c->host, sizeof c->host, host); c->port = (u16)port; c->plain = plain;
   return 0;
-}
-
-/* the address in a name of plex.direct, "1-2-3-4.", as text */
-static int direct(const char *host, char *out, u32 cap)
-{
-  u32 n = 0, dots = 0;
-  if (!st_find(host, ".plex.direct")) return 0;
-  for (; *host && *host != '.' && n + 1 < cap; host++) {
-    if (*host == '-') { out[n++] = '.'; dots++; }
-    else if (st_isdigit(*host)) out[n++] = *host;
-    else return 0;
-  }
-  out[n] = 0;
-  return dots == 3;
 }
 
 void hc_close(hc *c)
@@ -85,13 +70,13 @@ static int broken(hc *c, const char *when)
 /* One attempt: registers the address with the port it has, or as if it had the usual one, and connects. 0 ok, else *code: the system's error */
 static int reach(hc *c, int as_443, u32 *no, int *fresh, int *code, char *why, u32 whycap)
 {
-  char url[240], ip[32], permit[160] = "";
+  char url[240], permit[160] = "";
   int refused;
   *code = 0;
-  st_fmt(url, sizeof url, "%s://%s:%u/", c->plain ? "http" : "https", c->host, as_443 ? 443u : (u32)c->port);
+  st_fmt(url, sizeof url, "%s://%s:%u/", c->plain && !as_443 ? "http" : "https", c->host, as_443 ? 443u : (u32)c->port);
   refused = permit_acquire(url, no, fresh, c->stopped, c->ctx, permit, sizeof permit);     /* refused: try all the same, the firewall rules may do */
   if (refused == PERMIT_STOPPED) { st_copy(why, whycap, "stopped"); return -1; }
-  c->sock = pl_connect(direct(c->host, ip, sizeof ip) ? ip : c->host, c->port, c->connect_ms, c->stopped, c->ctx, code, why, whycap);
+  c->sock = pl_connect(c->host, c->port, c->connect_ms, c->stopped, c->ctx, code, why, whycap);
   c->counted = c->sock >= 0;
   permit_done(c->counted);
   if (c->sock >= 0) return 0;
@@ -107,13 +92,13 @@ static int reach(hc *c, int as_443, u32 *no, int *fresh, int *code, char *why, u
 static int find_way(hc *c, char *why, u32 whycap)
 {
   u32 no = 0;
-  int fresh, code, as = c->port != 443 && !c->plain && g_as_443;
+  int fresh, code, as = c->port != 443 && g_as_443;
   if (!reach(c, as, &no, &fresh, &code, why, whycap)) return 0;
   if (!fresh && (code == BLOCKED || SILENT(code)) && !halted(c)) {
     pl_log("network: %s with the registration from before, it is made anew", code == BLOCKED ? "blocked" : "no answer");
     if (!reach(c, as, &no, &fresh, &code, why, whycap)) return 0;
   }
-  if (code == BLOCKED && c->port != 443 && !c->plain && !halted(c)) {
+  if (code == BLOCKED && c->port != 443 && !halted(c)) {
     pl_log("network: blocked, registered at %s; now %s", as ? "port 443" : "the server's own port", as ? "at its own" : "at port 443");
     no = 0;
     if (!reach(c, !as, &no, &fresh, &code, why, whycap)) { g_as_443 = !as; pl_log("network: that way it works"); return 0; }
@@ -182,7 +167,7 @@ static int send_it(hc *c, const char *method, const char *path, const char *more
   sb_init(&b);
   sb_str(&b, method); sb_str(&b, " "); sb_str(&b, path); sb_str(&b, " HTTP/1.1\r\nHost: "); sb_str(&b, c->host);
   if (c->port != (c->plain ? 80 : 443)) sb_fmt(&b, ":%u", (u32)c->port);
-  sb_str(&b, "\r\nUser-Agent: SensusPlex/" ST_VERSION "\r\nAccept: application/json\r\n");
+  sb_str(&b, "\r\nUser-Agent: SensusIptvPlayer/" ST_VERSION "\r\nAccept: */*\r\n");
   if (more) sb_str(&b, more);
   if (!st_eq(method, "GET")) sb_str(&b, "Content-Length: 0\r\n");
   sb_str(&b, "\r\n");
@@ -197,7 +182,7 @@ static int head(hc *c, char *line, u32 cap)
   int n, have = 0;
   n = rd_line(c, line, cap);
   if (n < 12 || !st_starts(line, "HTTP/1.")) return -1;
-  c->closing = line[7] == '0'; c->chunked = 0; c->left = 0; c->over = 0; c->first = 1;
+  c->closing = line[7] == '0'; c->chunked = 0; c->location[0] = 0; c->left = 0; c->over = 0; c->first = 1;
   c->status = (u32)(line[9] - '0') * 100u + (u32)(line[10] - '0') * 10u + (u32)(line[11] - '0');
   for (;;) {
     char *v = line;
@@ -210,6 +195,7 @@ static int head(hc *c, char *line, u32 cap)
     while (*v == ' ') v++;
     if (st_ieq(line, "Content-Length")) have = st_parse_u32(v, &c->left);
     else if (st_ieq(line, "Transfer-Encoding")) c->chunked = st_find(v, "chunked") != 0;
+    else if (st_ieq(line, "Location")) st_copy(c->location, sizeof c->location, v);
     else if (st_ieq(line, "Connection")) { if (st_ieq(v, "close")) c->closing = 1; }
   }
   c->until_close = !c->chunked && !have && c->status != 204;

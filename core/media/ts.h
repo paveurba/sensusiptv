@@ -1,11 +1,15 @@
-/* ts.h - takes an MPEG transport stream apart: one H.264 and one AAC stream, as Plex's transcoder makes them for HLS */
+/* ts.h - takes an MPEG transport stream apart: one H.264 and one AAC stream, as they come in HLS */
 #pragma once
 #include "util/util.h"
 
+#define TS_SOUNDS 8
 typedef struct {
   void (*video)(void *ctx, const u8 *p, u32 n, u32 pts);       /* one picture, with start codes. pts: in ms, modulo 2^32/90 */
   void (*audio)(void *ctx, const u8 *p, u32 n, u32 pts);       /* whole ADTS frames */
+  void (*table)(void *ctx);                           /* the list of streams was read (again), or 0 */
   void *ctx;
+  int want, chosen, sounds; char lang[TS_SOUNDS][8], prefer[8];      /* which of its sounds is wanted, -1: the one in the language `prefer`, else the first; which it is; how many AAC ones there are, and their languages */
+  int vkind, akind;                                   /* the kind numbers of the first picture and sound stream, also of ones that are not taken; 0: none */
   int pmt, vpid, apid;                                /* -1: not known; vpid, apid also: there is none */
   int known;                                          /* the list of streams has been read */
   struct { u8 *p; u32 n, cap, pts; int on; } pes[2];   /* 0 the picture, 1 the sound that is being put together */

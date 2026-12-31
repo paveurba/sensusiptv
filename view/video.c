@@ -374,7 +374,7 @@ static void decoder(void *unused)
       if (!looked_at()) continue;
     }
     /* which of the two */
-    want = wish == 2 || (wish == 0 && slow >= 3) || own_bad ? CARS : OWN;
+    want = wish == 2 || (wish == 0 && (slow >= 3 || v.w * v.h > 1024 * 576 + 1024 * 32)) || own_bad ? CARS : OWN;      /* HD is far too much for the processor: the car's at once */
     if (want == CARS && car < 0) {
       car = look_for_it();
       if (!car) LOG("[video] this unit has no decoder of its own that can be used here");

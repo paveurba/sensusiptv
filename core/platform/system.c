@@ -1,4 +1,5 @@
 /* system.c - start-up, memory, threads, the log, the clock and randomness. */
+#if defined(ST_IHU) || defined(_WIN32)              /* elsewhere: posix.c */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "platform/win.h"
@@ -183,3 +184,4 @@ void pl_random(u8 *buf, u32 n)
     buf[i] ^= (u8)(mix >> 11);
   }
 }
+#endif

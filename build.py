@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build Player for Plex (unofficial) for the Sensus head unit.
+"""Build the IPTV player for the Sensus head unit.
 
-  python build.py host      the core as a Windows program, for the tests and the preview
+  python build.py host      the core as a program for this computer (Mac or Windows), for the tests and the preview
   python build.py ihu       the program for the head unit
   python build.py package   build/pkg: the app folder as it sits on the unit
   python build.py car <XX>  build/car: a VBF for a USB stick; XX = version letters, higher every time
@@ -88,13 +88,14 @@ def compile_all(cc, opts, srcs, objdir, label, also=()):
 
 def host():
     out = os.path.join(OUT, "host")
-    cc = toolchain.zig("cc")
-    cpu = "-mcpu=baseline"                                   # for any PC, not only the one it is built on
+    mac = sys.platform == "darwin"                           # there the sound output needs the system's own headers
+    cc = ["/usr/bin/clang"] if mac else toolchain.zig("cc")
+    cpu = "-D_FORTIFY_SOURCE=0" if mac else "-mcpu=baseline"                                   # for any PC, not only the one it is built on
     br = compile_all(cc, [cpu, "-O2", "-w"] + BR_INC, BR_SRC, os.path.join(out, "bearssl"), "the PC (BearSSL)")
     br += compile_all(cc, [cpu, "-O2", "-fno-sanitize=undefined"] + FF_FLAGS, ffmpeg_sources(False), os.path.join(out, "ffmpeg"), "the PC (FFmpeg's H.264 decoder)", FF_H)
     objs = compile_all(cc, [cpu, "-O2", "-g"] + WARN + INC + BR_INC + flags(), CORE, os.path.join(out, "core"), "the PC", HEADERS + [CONF])
-    exe = os.path.join(out, "plexcore.exe")
-    toolchain.run_rsp(cc, [cpu, "-o", exe] + objs + br + ["-lws2_32", "-lwinmm"], out)
+    exe = os.path.join(out, "iptvcore.exe")
+    toolchain.run_rsp(cc, [cpu, "-o", exe] + objs + br + (["-framework", "AudioToolbox"] if mac else ["-lws2_32", "-lwinmm"]), out)
     print("built", exe)
     return exe
 
@@ -102,7 +103,7 @@ def host():
 def ihu():
     out = os.path.join(OUT, "ihu")
     tc = toolchain.Ihu(SDK, out)
-    tc.imports("coredll", [os.path.join(SDK, "spec", "coredll.spec"), os.path.join(HERE, "ihu", "coredll_plex.spec")])
+    tc.imports("coredll", [os.path.join(SDK, "spec", "coredll.spec"), os.path.join(HERE, "ihu", "coredll_iptv.spec")])
     tc.imports("ws2", [os.path.join(HERE, "ihu", "ws2.spec")], prelude='#include "ihu_ws2_types.h"')
     tc.cxx_imports("qt", os.path.join(VIEW, "qt.imports"))
     tc.cflags.append("-ffile-prefix-map=%s=." % HERE)        # no path of this PC in the program
@@ -153,8 +154,8 @@ def car(letters):
 
 def repo(folder):
     tool = os.path.join(os.environ.get("SPAPPSTORE") or os.path.join(os.path.dirname(HERE), "SPAppstore"), "tools", "repo-tool.py")
-    subprocess.check_call([sys.executable, tool, "add", folder, package(), "--version", version()[0], "--author", "aaayd", "--ihu", "3.0,3.1,3.2",
-                           "--summary", "Unofficial Plex client"])
+    subprocess.check_call([sys.executable, tool, "add", folder, package(), "--version", version()[0], "--author", "Paveurba", "--ihu", "3.2",
+                           "--summary", "IPTV player for your own M3U playlist"])
     subprocess.check_call([sys.executable, tool, "check", folder])
 
 

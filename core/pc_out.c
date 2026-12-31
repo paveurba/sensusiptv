@@ -39,12 +39,13 @@ static void look(void *unused)
 
 #ifndef ST_IHU
 /* ---- for tools/preview.py: the sound through the PC's own output, the pictures and the clock to the window of the preview ---- */
-#include "platform/win.h"
-#include <mmsystem.h>
 #include "media/own.h"
 #define BUFFERS 10
 static int to = -1;
 
+#ifdef _WIN32
+#include "platform/win.h"
+#include <mmsystem.h>
 static void play_(void *unused)
 {
   static short b[BUFFERS][480 * 2];
@@ -63,6 +64,30 @@ static void play_(void *unused)
     waveOutWrite(out, &h[i], sizeof h[i]);
   }
 }
+#elif defined(__APPLE__)
+#include <AudioToolbox/AudioToolbox.h>
+static void more(void *unused, AudioQueueRef a, AudioQueueBufferRef b)
+{
+  short *p = b->mAudioData;
+  int n = player_wants_sound() ? pcm_take(p, 480) : 0;
+  (void)unused;
+  if (n < 480) memset(p + n * 2, 0, (size_t)(480 - n) * 4);
+  b->mAudioDataByteSize = 480 * 4;
+  AudioQueueEnqueueBuffer(a, b, 0, 0);
+}
+static void play_(void *unused)
+{
+  AudioStreamBasicDescription f = { 48000, kAudioFormatLinearPCM, kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked, 4, 1, 4, 2, 16, 0 };
+  AudioQueueRef a;
+  int i;
+  if (AudioQueueNewOutput(&f, more, 0, 0, 0, 0, &a)) { pl_log("preview: no sound output, it plays in silence"); listen_(unused); return; }
+  pcm_late((BUFFERS - 1) * 10);
+  for (i = 0; i < BUFFERS; i++) { AudioQueueBufferRef b; if (!AudioQueueAllocateBuffer(a, 480 * 4, &b)) more(0, a, b); }
+  AudioQueueStart(a, 0);
+}
+#else
+static void play_(void *unused) { listen_(unused); }
+#endif
 
 static void colours(u8 *to, const own_picture *o)      /* blue, green, red, 255 */
 {

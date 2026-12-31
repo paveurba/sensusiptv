@@ -1,3 +1,8 @@
 build/
 __pycache__/
 *.pyc
+.venv/
+# playlists hold the key of a subscription: never commit them
+playlists/
+*.m3u
+*.m3u8

@@ -4,7 +4,8 @@ import re
 import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
+if os.name == "nt":
+    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 os.environ.setdefault("QT_LOGGING_RULES", "qt.qpa.*=false")
 try:
     from PySide6.QtCore import QEventLoop, QPoint, QPointF, Qt, QTimer, QUrl
@@ -37,7 +38,7 @@ def lacking():
 class Screen:
     def __init__(self, unit, tile=False, pictures=None):
         self.app = QGuiApplication.instance() or QGuiApplication([])
-        self.app.setFont(QFont("Segoe UI"))      # a plain font, about as wide as the unit's; without this it is the first in the folder
+        self.app.setFont(QFont("Segoe UI" if os.name == "nt" else "Arial"))      # a plain font, about as wide as the unit's; without this it is the first in the folder
         self.warnings, self.pictures = [], pictures
         self.view = QQuickView()
         self.view.engine().warnings.connect(lambda w: self.warnings.extend(x.toString() for x in w))
@@ -143,10 +144,9 @@ class Screen:
         self.wait(0.3)
         im = self.view.grabWindow()
         if self.films and self.films[-1][2] > 0:
-            from mock_pms import picture as still
             x, y, w, h = self.films[-1]
             q = QPainter(im)
-            q.drawImage(QPoint(x, y), QImage.fromData(still("102", w, h)))
+            q.fillRect(x, y, w, h, Qt.GlobalColor.darkCyan)
             q.end()
         im.copy(10, 84, 748, self.plane.property("safeHeight")).save(os.path.join(folder, name + ".png"))
 

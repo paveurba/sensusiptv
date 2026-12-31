@@ -1,4 +1,5 @@
 /* files.c - files and folders. */
+#if defined(ST_IHU) || defined(_WIN32)              /* elsewhere: posix.c */
 #include "util/util.h"
 #include "platform/platform.h"
 #include "platform/win.h"
@@ -189,3 +190,4 @@ int pl_write_all(const char *path, const void *data, u32 n)
   pl_delete(path);
   return pl_rename(tmp, path);
 }
+#endif

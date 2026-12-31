@@ -52,7 +52,7 @@ static void begin_pes(ts *t, int k, const u8 *p, u32 n)
   gather(t, k, p + head, n - head);
 }
 
-/* a table that fits into one packet; Plex's do */
+/* a table that fits into one packet, as nearly all do */
 static void table(ts *t, int pid, const u8 *p, u32 n)
 {
   if (n < 1 || 1u + p[0] + 8 > n) return;
@@ -63,15 +63,31 @@ static void table(ts *t, int pid, const u8 *p, u32 n)
   if (!pid && p[0] == 0) {
     for (p += 8; p + 4 <= end; p += 4) if (p[0] | p[1]) { t->pmt = (p[2] & 31) << 8 | p[3]; return; }
   } else if (pid && p[0] == 2) {
-    int v = -1, a = -1;
+    int v = -1, a = -1, apid[TS_SOUNDS], n_ = 0, vk = 0, ak = 0;
     if (len < 13) return;
     p += 12 + (((u32)p[10] & 15) << 8 | p[11]);
     for (; p + 5 <= end; p += 5 + (((u32)p[3] & 15) << 8 | p[4])) {
-      int id = (p[1] & 31) << 8 | p[2];
-      if (p[0] == 0x1B && v < 0) v = id;
-      if (p[0] == 0x0F && a < 0) a = id;
+      int id = (p[1] & 31) << 8 | p[2], k = p[0];
+      const u8 *d = p + 5, *stop = d + (((u32)p[3] & 15) << 8 | p[4]);
+      if (stop > end) stop = end;
+      if (k == 0x1B && v < 0) { v = id; vk = k; }
+      if ((k == 0x24 || k == 1 || k == 2 || k == 0x10) && !vk) vk = k;      /* H.265, MPEG-1, -2, -4 */
+      if ((k == 3 || k == 4 || k == 0x11 || k == 0x81 || k == 0x87) && !ak) ak = k;      /* MPEG sound, LATM, AC-3 */
+      if (k == 0x0F && n_ < TS_SOUNDS) {
+        char *l = t->lang[n_];
+        l[0] = 0; ak = k;
+        for (; d + 2 <= stop && d + 2 + d[1] <= stop; d += 2 + d[1]) if (d[0] == 10 && d[1] >= 3) { int j; for (j = 0; j < 3; j++) l[j] = d[2 + j] >= ' ' && d[2 + j] < 127 ? (char)d[2 + j] : '?'; l[3] = 0; }
+        apid[n_++] = id;
+      }
     }
+    t->chosen = 0;
+    if (t->want >= 0) t->chosen = t->want < n_ ? t->want : 0;
+    else { int j; for (j = n_ - 1; j >= 0; j--) if (t->prefer[0] && st_eq(t->lang[j], t->prefer)) t->chosen = j; }
+    if (n_) a = apid[t->chosen];
+    if (a != t->apid) { t->pes[1].on = 0; t->pes[1].n = 0; }
+    t->sounds = n_; t->vkind = vk; t->akind = ak;
     t->vpid = v; t->apid = a; t->known = 1;
+    if (t->table) t->table(t->ctx);
   }
 }
 

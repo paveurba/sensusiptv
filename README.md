@@ -1,40 +1,46 @@
-# Plex for the Sensus (unofficial client)
+# UpaTV: IPTV for the Volvo Sensus
 
-**Unofficial Plex client**: films, series and music from your own Plex server on a Volvo Sensus head unit with IHU 3.0, 3.1 or 3.2.
+Plays your own IPTV playlist (M3U) on a Volvo Sensus head unit with IHU 3.2. An app for the Homebrew store (spappstore). Not made or endorsed by Volvo.
 
-**Not made or endorsed by Plex or Volvo.** Plex and its icon are trademarks of Plex, Inc., used here only to say which service this app is for. The icon is not under this app's licence.
+**It has no channels of its own.** Use playlists you have the right to watch.
 
 > [!CAUTION]
-> Unofficial software can permanently damage the head unit; you use this at your own risk.
+> Unofficial software can permanently damage the head unit; you use this at your own risk. **This version has been tested on a computer only, not in a car yet.** Try it while parked.
 
-> [!IMPORTANT]
-> **It runs in a car with an IHU 3.2. On a 3.0 or 3.1 nobody has tried it in a car yet.** For the 3.0 it was checked on a PC: on an emulated Cortex-A9, and every function of the system that it uses against the 3.0's own files. That processor is slower, so films may come in a smaller picture there.
-
-| Home | Film | Half screen |
+| Groups | Channel | Search |
 |---|---|---|
-| ![home](docs/home.png) | ![film](docs/film.png) | ![half](docs/half.png) |
+| ![groups](docs/home.png) | ![channel](docs/player.png) | ![search](docs/search.png) |
 
-- **Log in with your phone**: scan the code on the screen, or type it in at plex.tv/link. No password is typed in the car.
-- **Everything on your server**: libraries, what you were watching, collections, genres, playlists, search. Shared servers and the users of a Plex Home (with PIN) too.
-- **Films and series**: goes on where you stopped, on any device. Next episode by itself, skip intro and credits, choice of sound track and subtitles.
-- **Music**: albums and playlists without gaps, shuffle, repeat.
-- **In the car**: the steering wheel's buttons, what plays on the driver display. The setting *Picture only while the car stands* leaves only the sound while driving; it is **off** at first. The driver must not watch while driving.
+- **Playlist** from a USB stick or from an address. One from an address is fetched anew at each start; the last one is kept for when there is no connection.
+- **Groups, search and favourites.** Search finds `š` when you type `s`.
+- **Several languages**: Latvian first, then whatever you chose last.
+- **In the car**: next and previous channel with the steering wheel's buttons, the channel's name on the driver display. While driving there is only sound; the settings can change that. The driver must not watch while driving.
 
-The app has its own decoder for the picture (FFmpeg's), and uses the car's when that is too slow; the settings let you choose.
+## What it can play
 
-The server converts films for the car (480p), so it needs Remote Access switched on and enough speed to convert. The unit needs an internet connection that lets apps out, such as a phone's hotspot. A film uses about 0.8 GB an hour, or 0.4 GB with the setting "Little data".
+HLS (`.m3u8`) over `http` or `https`, with H.264 pictures and AAC sound in MPEG-TS pieces. Not H.265, AC-3, fMP4 or encrypted channels: the app says which it is.
 
-The login is kept unencrypted on the head unit. **Log out** in the settings deletes it there; to end the access itself, remove the device in your Plex account too.
+Standard channels (576 lines) are decoded by the app and are the safe choice. HD goes to the car's own decoder; 1080 lines at 50 pictures a second may be too much for it.
+
+## Installing
+
+In Homebrew on the head unit: **Repositories**, **Add repository**, type `paveurba/sensusiptv`, then install **UpaTV** on the Apps tab.
+
+Then give it your playlist: put a `.m3u` or `.m3u8` file on a FAT32 USB stick, outside of any folder, open UpaTV and press **From USB**. Or press **Address** and type it.
+
+The playlist is kept unencrypted on the head unit. Its addresses usually hold the key of your subscription, so do not share it.
 
 ## Building
 
-You need Python 3.9 or newer, and `pip install ziglang`.
+You need Python 3.9 or newer and `pip install ziglang`. The tests also need ffmpeg and `PySide6-Essentials`; test_decoder.py also `unicorn` and `capstone`.
 
-    python build.py package            build/pkg, the folder for a unit
-    python build.py host               the core for a PC
-    python tools/preview.py            the app in a window (needs PySide6-Essentials)
-    python tests/test_core.py          tests; also test_decoder.py, test_screens.py and emulate.py (need ffmpeg, Pillow, unicorn)
+    python build.py package                 build/pkg, the folder for a unit
+    python build.py host                    the core for this computer (Mac or Windows)
+    python tools/preview.py my.m3u8         the app in a window, with picture and sound
+    python tests/test_core.py               tests; also test_screens.py and test_decoder.py
+
+Playlists are ignored by git here. Never commit one.
 
 ## Licences
 
-[GPL 3.0](LICENSE). Other parts keep their own licences: [THIRD-PARTY.md](THIRD-PARTY.md).
+[GPL 3.0](LICENSE). Made from aaayd's Plex client for Sensus. Other parts keep their own licences: [THIRD-PARTY.md](THIRD-PARTY.md).

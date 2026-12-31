@@ -16,7 +16,7 @@ void permit_idle(void);                               /* now and then: gives the
 
 /* ---- connections (client.c). Each belongs to one thread. ---- */
 int http_load_roots(const char *pem_path);            /* number of trusted roots, <=0 on failure */
-void hc_plain(int on);                                /* 1: http:// is allowed as well, for the tests on a PC */
+void hc_plain(int on);                                /* 1: http:// is allowed as well: most channels have no other address */
 
 typedef struct {
   int sock;
@@ -36,6 +36,7 @@ typedef struct {
   int (*stopped)(void *); void *ctx;                  /* gives up soon once this says so; 0: never */
   u32 status, length;                                 /* of the answer; length 0: not told */
   int no_way;                                         /* 1: the last failure was that no connection could be made at all */
+  char location[1024];                               /* where the answer points to, or "" */
   char err[160];
   int counted;                                        /* permit_closed is still to be called */
 } hc;
@@ -47,4 +48,8 @@ void hc_close(hc *c);
  * 0: c->status holds the server's answer; -1: c->err */
 int hc_request(hc *c, const char *method, const char *path, const char *head);
 int hc_read(hc *c, void *to, u32 n);                  /* some of the answer: how many bytes, 0 at its end, -1 it broke off */
+#define HC_URL 2048
+int url_join(const char *base, const char *ref, char *out, u32 cap);      /* out may be base. 0 ok */
+/* GET of a whole address, followed wherever it leads; at: where it was in the end (cap: at most HC_URL). 0: c->status holds the answer; -1: c->err */
+int hc_get(hc *c, const char *url, char *at, u32 cap);
 int hc_body(hc *c, st_buf *b, u32 most);              /* all of it, with a 0 after it; the connection is kept if the server keeps it. 0 ok */

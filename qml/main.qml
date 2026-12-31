@@ -1,4 +1,4 @@
-// Player for Plex (unofficial) - the whole screen of the unit, see-through, with the app inside the area it was given.
+// IPTV player - the whole screen of the unit, see-through, with the app inside the area it was given.
 //
 // The window always covers all 768 x 1024 pixels and never moves (view/shell.cpp). The unit says where on it the app may
 // draw: 748 x 576 on the home screen (the half screen), 748 x 856 in full screen. On the home screen the unit's own banner
@@ -23,7 +23,7 @@ Item {
 
     Rectangle {
         x: plane.safeX; y: plane.safeY; width: core.width; height: core.height + plane.banner; color: "#131314"
-        Text { visible: plane.banner > 0; x: 20; y: plane.banner - height - 10; text: "Plex"; color: "#e3e3e3"; font.pixelSize: 34; font.bold: true }
+        Text { visible: plane.banner > 0; x: 20; y: plane.banner - height - 10; text: "UpaTV"; color: "#e3e3e3"; font.pixelSize: 34; font.bold: true }
     }
     App {
         id: core

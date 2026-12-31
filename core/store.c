@@ -2,7 +2,7 @@
 #include "app.h"
 #include "platform/platform.h"
 
-settings g_set = { .next = 1, .display = 1, .subs = 100 };
+settings g_set = { .display = 1, .stands = 1 };
 
 char *store_read(const char *name)
 {
@@ -37,7 +37,7 @@ int store_write(const char *name, const st_buf *b)
   return pl_rename(t, p);
 }
 
-static const struct { const char *key; int *at, most; } ALL[] = { { "quality", &g_set.quality, 3 }, { "next", &g_set.next, 1 }, { "display", &g_set.display, 1 }, { "subs", &g_set.subs, 200 }, { "decoder", &g_set.decoder, 2 }, { "stands", &g_set.stands, 1 } };
+static const struct { const char *key; int *at, most; } ALL[] = { { "quality", &g_set.quality, 2 }, { "display", &g_set.display, 1 }, { "stands", &g_set.stands, 1 }, { "decoder", &g_set.decoder, 2 } };
 #define COUNT (sizeof ALL / sizeof *ALL)
 
 void settings_load(void)
@@ -45,7 +45,6 @@ void settings_load(void)
   char *t = store_read("settings.txt"), v[20];
   u32 i, n;
   for (i = 0; i < COUNT; i++) if (store_get(t, ALL[i].key, v, sizeof v) && st_parse_u32(v, &n) && (int)n <= ALL[i].most) *ALL[i].at = (int)n;
-  if (g_set.subs < 50) g_set.subs = 100;
   pl_free(t);
 }
 

@@ -1,4 +1,4 @@
-/* main.cpp - Player for Plex on the head unit, started by QtArbiter when the tile is opened.
+/* main.cpp - the IPTV player on the head unit, started by QtArbiter when the tile is opened.
  *
  * It registers with the unit under the ID on its command line (args.h), starts the core (core/, on threads of its own), shows qml\main.qml
  * with the unit's own Qt 5.1, and answers the HMI (shell.cpp). The start-up is Homebrew's (SPAppstore), which runs on a car. */
@@ -17,7 +17,7 @@ static void on_qt_message(QtMsgType type, const QMessageLogContext &, const QStr
   char t[400];
   const wchar_t *w = (const wchar_t *)text.utf16();
   int n = 0, slashes = 0;
-  /* Qt names the address of a picture it could not get, and with it a path on the user's server: only the start of it is written */
+  /* Qt names the address of a picture it could not get, and with it a part of the user's playlist: only the start of it is written */
   for (; w[n] && n < 399; n++) { t[n] = w[n] < 128 ? (char)w[n] : '?'; if (w[n] == '?' && slashes) { n++; break; } if (w[n] == ':' && w[n + 1] == '/') slashes = 1; }
   t[n] = 0;
   LOG("[qt %d] %s", (int)type, t);
@@ -30,14 +30,14 @@ extern "C" int ihu_main(void)
   wchar_t dir[260], path[320], qdir[300];
   int n = (int)GetModuleFileNameW(0, dir, 260), i;
   while (n > 0 && dir[n - 1] != L'\\') n--;
-  dir[n] = 0;                                              /* ...0x0000005A\app\ */
+  dir[n] = 0;                                              /* ...0x0000005C\app\ */
   int b = n - 1;
   while (b > 0 && dir[b - 1] != L'\\') b--;
   for (i = 0; i < b; i++) g_base[i] = dir[i];
   for (i = 0; i < n - 1; i++) app[i] = (char)dir[i];       /* the store installs to plain names only */
   args_get(&args);
   if (args.argc < 3) {                                     /* not started by the unit: only the core, for the emulator (tests/emulate.py) */
-    core_start(0, app, args.argc > 1 ? args.argv[1] : 0);
+    core_start(0, app);
     crash_watch();
     out_start("\\HDD3\\dump", 1);
     return api_serve(API_PORT) ? 1 : 0;
@@ -46,7 +46,7 @@ extern "C" int ihu_main(void)
   crash_watch();
   LOG("[view] build %d, %d arguments, ihu_main at %x", ST_VERSION_CODE, args.argc - 1, (unsigned)(size_t)ihu_main);
   permit_enable(1);
-  core_start(0, app, 0);
+  core_start(0, app);
   pl_thread(api_thread, (void *)(size_t)API_PORT);
 
   wsprintfW(qdir, L"%sqml", dir);
@@ -65,7 +65,7 @@ extern "C" int ihu_main(void)
     view->quickWindow()->setColor(QColor(Qt::transparent));
     view->quickWindow()->setClearBeforeRendering(true);
   }
-  PlexShell *shell = shell_start(view);
+  TvShell *shell = shell_start(view);
   permit_start();
   view->setSource(QUrl::fromLocalFile(qs(path)));
   if (!view->rootObject()) {                               /* this unit's Qt lacks something it uses: never just a black tile */
@@ -81,7 +81,7 @@ extern "C" int ihu_main(void)
   LOG("[view] entering the event loop");
   int rc = QGuiApplication::exec();
   LOG("[view] exit %d", rc);
-  player_leave(1500);                                      /* the server is told where it was left */
+  player_act("stop");
   permit_stop();
   video_end(2500);
   return rc;
