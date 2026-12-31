@@ -61,7 +61,7 @@ static void state(st_buf *b)
 {
   sb_str(b, "{\"version\":\"" ST_VERSION "\",");
   tv_json(b);
-  sb_fmt(b, ",\"set\":{\"quality\":%d,\"display\":%d,\"decoder\":%d,\"stands\":%d},\"play\":", g_set.quality, g_set.display, g_set.decoder, g_set.stands);
+  sb_fmt(b, ",\"set\":{\"quality\":%d,\"display\":%d,\"decoder\":%d,\"stands\":%d,\"zoom\":%d},\"play\":", g_set.quality, g_set.display, g_set.decoder, g_set.stands, g_set.zoom);
   player_json(b);
   sb_str(b, "}");
 }

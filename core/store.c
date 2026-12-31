@@ -2,7 +2,7 @@
 #include "app.h"
 #include "platform/platform.h"
 
-settings g_set = { .display = 1, .stands = 1 };
+settings g_set = { .display = 1, .stands = 1, .zoom = 1 };
 
 char *store_read(const char *name)
 {
@@ -37,7 +37,7 @@ int store_write(const char *name, const st_buf *b)
   return pl_rename(t, p);
 }
 
-static const struct { const char *key; int *at, most; } ALL[] = { { "quality", &g_set.quality, 2 }, { "display", &g_set.display, 1 }, { "stands", &g_set.stands, 1 }, { "decoder", &g_set.decoder, 2 } };
+static const struct { const char *key; int *at, most; } ALL[] = { { "quality", &g_set.quality, 2 }, { "display", &g_set.display, 1 }, { "zoom", &g_set.zoom, 2 }, { "stands", &g_set.stands, 1 }, { "decoder", &g_set.decoder, 2 } };
 #define COUNT (sizeof ALL / sizeof *ALL)
 
 void settings_load(void)

@@ -38,8 +38,16 @@ def main():
         v.tap("search"); v.type("sodien"); ok(v.until(lambda: v.find("row:Šodien TV")), v.texts()); cut("search"); v.picture("search")
         v.tap("done"); v.tap("row:Šodien TV")
         ok(v.until(lambda: v.says("Live")), v.texts()); ok(v.until(lambda: v.films and v.films[-1][2] > 0), "no place for the picture"); cut("player"); v.picture("player")
-        x, y, w, h = v.films[-1]
-        ok(abs(w / h - 16 / 9) < .02 and x >= 10 and x + w <= 758, v.films[-1])
+        def film(what, words):
+            ok(v.until(lambda: what(*v.films[-1])), "%s: %s" % (words, v.films[-1]))
+            x, y, w, h = v.films[-1]
+            ok(abs(w / h - 16 / 9) < .02 and abs(x + w / 2 - 384) <= 1 and y >= 84 and y + h <= 940, "%s: not in its place: %s" % (words, v.films[-1]))
+        film(lambda x, y, w, h: h == 561 and y == 168, "larger")
+        v.wait(6.5); film(lambda x, y, w, h: h == 561 and y > 200, "alone"); ok(not v.find("toggle") and not v.says("Live"), "the rest does not go away"); v.picture("alone")
+        v.tap("wake"); ok(v.find("toggle"), "the rest does not come back")
+        v.tap("zoom"); ok(v.until(lambda: v.says("Fill"))); cut("fill"); film(lambda x, y, w, h: h == 561, "fill, with the rest")
+        v.tap("picture"); film(lambda x, y, w, h: h == 856, "fill"); v.picture("fill"); v.tap("wake")
+        v.tap("zoom"); ok(v.until(lambda: v.says("Whole"))); film(lambda x, y, w, h: w == 748, "whole"); cut("whole"); v.picture("whole"); v.tap("zoom"); ok(v.until(lambda: v.says("Larger")))
         v.tap("sound:1"); ok(c.state()["play"]["sound"] == 1)
         v.tap("toggle"); ok(v.until(lambda: v.says("Paused")), v.texts()); v.tap("toggle")
         c.post("test", parked=0); ok(v.until(lambda: v.films[-1][2] == 0 and v.says("when the car stands still")), "a picture while driving: %s" % v.texts()); v.picture("driving")

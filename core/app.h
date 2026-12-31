@@ -23,6 +23,7 @@ void api_thread(void *port);
 typedef struct {
   int quality;                                        /* of channels that offer several: 0 up to 576 lines, 1 the smallest, 2 up to 1080 lines */
   int display;                                        /* 1: what plays is shown on the driver display */
+  int zoom;                                           /* of the picture in full screen: 0 all of it, 1 larger, 2 as high as the screen */
   int stands;                                         /* 1: pictures only while the car stands */
   int decoder;                                        /* of pictures: 0 the app's own, the car's for large pictures and when that is too slow, 1 only the app's, 2 the car's */
 } settings;

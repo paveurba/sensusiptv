@@ -17,6 +17,7 @@
 #include "unit.h"
 #include "media/flow.h"
 #include "media/own.h"
+#include "media/halve.h"
 
 enum { STATE_LOADED = 1, STATE_IDLE = 2, STATE_RUN = 3, CMD_STATE = 0 };
 enum { P_VIDEO_INIT = 0x01000004, P_PORT = 0x02000001, P_FORMAT = 0x06000001, P_STORE_UNIT = 0x7F005000 };
@@ -342,7 +343,7 @@ static void decoder(void *unused)
   static vpic v;
   wchar_t w[320];
   int open = NOTHING, bad = 0, gate = 1, tries = 0, caught = 0, car = -1, slow = 0, wish = -1, own_bad = 0, held = 0;      /* car: 1 its decoder can be used, 0 not, -1 not looked at yet */
-  u32 opened = 0, came = 0, used = 0, epoch = 0, passed = 0, slow_at = 0;
+  u32 opened = 0, came = 0, used = 0, epoch = 0, passed = 0, slow_at = 0, left_out = 0;
   (void)unused;
   touch_stack(OWN_STACK_PAGES);
   player_pictures(PIC_OK);
@@ -434,6 +435,7 @@ static void decoder(void *unused)
     /* how many pictures the decoder takes in before one comes out is its own affair; the list of their times must not run over because of it */
     for (u32 t = GetTickCount(); times_n >= TIMES - 8 && GetTickCount() - t < 1000 && !ending && looked_at(); Sleep(5)) { pcm_where(&p); if (p.epoch != v.epoch) break; }
     if (p.epoch != v.epoch) continue;
+    if (behind > 100 && own_spare(v.p, v.n)) { if (++left_out % 100 == 1) LOG("[video] the car's decoder is %u ms behind: %u pictures that no other needs were left out", (u32)behind, left_out); continue; }
     int given = give(&v);
     if (given < 0) { gate = 1; continue; }             /* one is missing now: on from a whole picture */
     bad = given ? 0 : bad + 1;
@@ -514,7 +516,16 @@ static void keep(const omx_buffer *b)
   if (!time_for(b, &epoch, &pts)) return;
   if (epoch == out_epoch && (int)(pts - out_pts) < 0 && back++ < 3) LOG("[video] a picture comes out before an earlier one: they are put in order here");
   out_epoch = epoch; out_pts = pts;
-  if (!rooms(w * h * 3 / 2)) return;
+  {                                                    /* its time is over already: copying it would only make the next one late as well */
+    pcm_now p;
+    pcm_where(&p);
+    static int skipped;                                /* never many one after the other: a late picture is better than none */
+    if (p.begun && p.epoch == epoch && (int)(p.ms - pts) > 120 && skipped < 3) { skipped++; late_n++; pictures++; return; }
+    skipped = 0;
+  }
+  int half = w > 1280 && !(w & 7);
+  u32 ow = half ? w / 2 : w, oh = half ? h / 2 & ~1u : h;
+  if (!rooms(ow * oh * 3 / 2)) return;
   while ((to = free_picture(epoch)) < 0) {             /* all wait for their time: so does the decoder */
     pcm_now p;
     pcm_where(&p);
@@ -524,10 +535,17 @@ static void keep(const omx_buffer *b)
   t = GetTickCount();
   const u8 *y = b->data + b->offset, *uv = y + row * rows;
   u8 *o = pic[to].y;
-  for (u32 i = 0; i < h; i++, y += row, o += w) copy_fast(o, y, w);
-  for (u32 i = 0; i < h / 2; i++, uv += row, o += w) copy_fast(o, uv, w);
+  if (half) {                                          /* a line first comes into the processor's own memory: reading the decoder's is what takes long */
+    static u32 line[4096 / 4];
+    if (w > sizeof line) { lock_in(&lk); pic[to].state = 0; lock_out(&lk); return; }
+    for (u32 i = 0; i < oh; i++, y += 2 * row, o += ow) { copy_fast((u8 *)line, y, w); halve_y(o, (const u8 *)line, w); }
+    for (u32 i = 0; i < oh / 2; i++, uv += 2 * row, o += ow) { copy_fast((u8 *)line, uv, w); halve_uv(o, (const u8 *)line, w); }
+  } else {
+    for (u32 i = 0; i < h; i++, y += row, o += w) copy_fast(o, y, w);
+    for (u32 i = 0; i < h / 2; i++, uv += row, o += w) copy_fast(o, uv, w);
+  }
   lock_in(&lk);
-  pic[to].epoch = epoch; pic[to].pts = pts; pic[to].state = 2; pic_w = (int)w; pic_h = (int)h;
+  pic[to].epoch = epoch; pic[to].pts = pts; pic[to].state = 2; pic_w = (int)ow; pic_h = (int)oh;
   lock_out(&lk);
   pictures++;
   t = GetTickCount() - t;
