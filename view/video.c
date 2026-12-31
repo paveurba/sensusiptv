@@ -62,6 +62,7 @@ static struct {
 static omx *dec;
 static int omx_inited;
 static volatile u32 at_state;
+static volatile int kept_back;                         /* output buffers it would not take back */
 static volatile int broken;                            /* errors since the last picture */
 #define PORT_WORDS 24
 static u32 port[2][PORT_WORDS];
@@ -144,7 +145,7 @@ static int open_decoder(int w, int h)                  /* 1: it runs */
 {
   u32 init[4] = { 16, 0 }, unit[4] = { 16, 0 };
   if (lib.log_mode) lib.log_mode(0);
-  broken = 0; at_state = STATE_LOADED;
+  broken = kept_back = 0; at_state = STATE_LOADED;
   lock_in(&lk); in_put = in_got = out_put = out_got = 0; lock_out(&lk);
   fed = ready_told = 0; times_n = 0;
   TRY("OMX_Init", lib.init());
@@ -396,7 +397,7 @@ static void decoder(void *unused)
     if (!gate && whole && behind > 1500) LOG("[video] the decoder is %u ms behind", (u32)behind);
     /* after a jump the stream begins some seconds before the place: those pictures only go through the decoder, which is far faster than the film */
     if (gate) caught = 0; else if (p.begun && behind < 200) caught = 1;
-    if (behind > (caught ? 700 : 6000) && !whole) {    /* it does not keep up: from the next whole picture on */
+    if (behind > (caught ? open == CARS ? 1500 : 700 : 6000) && !whole) {    /* it does not keep up: from the next whole picture on */
       gate = 1; late_n++;
       if (open == CARS) LOG("[video] the car's decoder is %u ms behind: the picture stands until the next whole one", (u32)behind);
       if (open == OWN && caught) {
@@ -441,11 +442,21 @@ static void decoder(void *unused)
     /* how many pictures the decoder takes in before one comes out is its own affair; the list of their times must not run over because of it */
     for (u32 t = GetTickCount(); times_n >= TIMES - 8 && GetTickCount() - t < 1000 && !ending && looked_at(); Sleep(5)) { pcm_where(&p); if (p.epoch != v.epoch) break; }
     if (p.epoch != v.epoch) continue;
-    if (behind > 100 && own_spare(v.p, v.n)) { if (++left_out % 100 == 1) LOG("[video] the car's decoder is %u ms behind: %u pictures that no other needs were left out", (u32)behind, left_out); continue; }
+    /* the decoder holds some pictures itself: what goes in now is seen a few tenths of a second later. So it is helped before anything is late */
+    if (p.begun && behind > -120 && own_spare(v.p, v.n)) { if (++left_out % 100 == 1) LOG("[video] helping the car's decoder, %d ms behind: %u pictures that no other needs were left out", behind, left_out); continue; }
     int given = give(&v);
     if (given < 0) { gate = 1; continue; }             /* one is missing now: on from a whole picture */
     bad = given ? 0 : bad + 1;
-    if (bad > 3 || broken > 20) {
+    {                                                  /* pictures go in, there is room for them, and none has come out for long: it hangs */
+      static u32 had, since, had_fed;
+      int full = 1;
+      lock_in(&lk);
+      for (int i = 0; i < KEEP; i++) full &= pic[i].state != 0;
+      lock_out(&lk);
+      if (pictures != had || full || p.dry || had_fed > fed) { had = pictures; since = GetTickCount(); had_fed = fed; }
+      else if (GetTickCount() - since > 2500 && fed - had_fed > 40) { LOG("[video] nothing has come out of the car's decoder for %u ms", GetTickCount() - since); since = GetTickCount(); had_fed = fed; broken = 100; }
+    }
+    if (bad > 3 || broken > 20 || kept_back > 1) {
       LOG("[video] the car's decoder is started anew");
       shut(); open = NOTHING; gate = 1; broken = 0;
       if (++tries >= 4) { LOG("[video] and that did not help"); mark(0); car = 0; }
@@ -526,7 +537,7 @@ static void keep(const omx_buffer *b)
     pcm_now p;
     pcm_where(&p);
     static int skipped;                                /* never many one after the other: a late picture is better than none */
-    if (p.begun && p.epoch == epoch && (int)(p.ms - pts) > 120 && skipped < 3) { skipped++; late_n++; pictures++; return; }
+    if (p.begun && p.epoch == epoch && (int)(p.ms - pts) > 120 && skipped < 1) { skipped++; late_n++; pictures++; return; }
     skipped = 0;
   }
   int half = w > 1280 && !(w & 7);
@@ -586,8 +597,9 @@ static void taker(void *unused)
       if (!still_on) taking = 0;
       lock_out(&lk);
       if (!still_on) continue;
-      int e = d->fill(d, b);
-      if (e && picture_mode) LOG("[video] giving an output buffer back: %x", e);
+      int e;
+      for (int i = 0; (e = d->fill(d, b)) == TRY_LATER && picture_mode && i < 20; i++) Sleep(5);
+      if (e && picture_mode) { kept_back++; LOG("[video] giving an output buffer back: %x", e); }
       lock_in(&lk); taking = 0; lock_out(&lk);
     }
   }

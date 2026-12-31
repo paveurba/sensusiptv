@@ -34,6 +34,7 @@ int url_join(const char *base, const char *ref, char *out, u32 cap)
     if (ref[0] == '?') while (base[last] && base[last] != '?' && base[last] != '#') last++;
     else if (ref[0] != '/') for (n = host; base[n] && base[n] != '?' && base[n] != '#'; n++) if (base[n] == '/') last = n + 1;
   }
+  if (!ref[0] || ref[0] == '#') { st_copy(out, cap, base); return st_len(base) < cap ? 0 : -1; }
   if (last + st_len(ref) + 2 > cap) return -1;
   memmove(out, base, last);
   if (ref[0] != '/' && (ref[0] == '?' ? last == host : out[last - 1] != '/')) out[last++] = '/';

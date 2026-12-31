@@ -275,7 +275,7 @@ static void loader(void *unused)
       {
         static u32 pieces, bytes, took, length;
         pieces++; bytes += n >> 10; took += t; length += o.seg[i].ms;
-        if (pieces >= 6) { pcm_now w; pcm_where(&w); pl_log("player: %u pieces, %u kB, fetched in %u ms, they last %u ms; %u ms of sound and %u kB wait", pieces, bytes, took, length, w.ahead, pc_bytes >> 10); pieces = bytes = took = length = 0; }
+        if (pieces >= 6) { pcm_now w; u32 wait; pcm_where(&w); pl_take(mx); wait = pc_bytes >> 10; pl_give(mx); pl_log("player: %u pieces, %u kB, fetched in %u ms, they last %u ms; %u ms of sound and %u kB wait", pieces, bytes, took, length, w.ahead, wait); pieces = bytes = took = length = 0; }
       }
       if (slow == 3) pl_log("player: the pieces come slower than they are played");
       { u32 ms = o.seg[i].ms; if (!hand_over(e, p, n, clock, tag, first || o.seg[i].jump, 0)) break; clock += ms; }

@@ -142,7 +142,9 @@ int vq_put(u32 epoch, const u8 *p, u32 n, u32 pts, int w, int h)
     pl_sleep(10);
   }
   vpic *v = &q[q_in % PICS];
-  if (v->cap < n) { pl_free(v->p); v->p = pl_alloc((n + 8191) & ~8191u); v->cap = v->p ? (n + 8191) & ~8191u : 0; }
+  if (v->cap < n || v->cap > 2 * n + 16384) {         /* not kept much too large either: in time each place would have held one of the largest pictures */
+    pl_free(v->p); v->p = pl_alloc((n + 8191) & ~8191u); v->cap = v->p ? (n + 8191) & ~8191u : 0;
+  }
   if (v->cap >= n) { memcpy(v->p, p, n); v->n = n; v->epoch = epoch; v->pts = pts; v->w = w; v->h = h; q_bytes += n; q_in++; }
   pl_give(mx);
   return 1;
@@ -156,7 +158,7 @@ int vq_take(vpic *to)
   while (q_in != q_out && !got) {
     vpic *v = &q[q_out++ % PICS], t = *to;
     q_bytes -= v->n;
-    if (v->epoch == want) { *to = *v; v->p = t.p; v->cap = t.cap; got = 1; }      /* the buffers change places */
+    if (v->epoch == want) { *to = *v; v->p = t.p; v->cap = t.cap; got = 1; if (v->cap > 32768) { pl_free(v->p); v->p = 0; v->cap = 0; } }      /* the buffers change places */
   }
   pl_give(mx);
   return got;

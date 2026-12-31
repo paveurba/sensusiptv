@@ -122,10 +122,10 @@ static void fetch(void)
   pl_take(putting);
   if (mine != choice) { pl_give(putting); sb_free(&b); pl_log("tv: another playlist was chosen meanwhile"); return; }
   if (!e) e = new_list(b.p, b.len, "url");
-  pl_give(putting);
-  sb_free(&b);
   pl_log("tv: playlist fetched: %s", e ? "no" : "yes");      /* the reason may name something */
   say(e ? e : "");
+  pl_give(putting);
+  sb_free(&b);
 }
 
 static void loader(void *unused)
@@ -199,8 +199,7 @@ const char *tv_source(const char *url)
   bad = store_write("source.txt", &b);
   sb_free(&b);
   if (bad) { pl_give(putting); return "It cannot be saved."; }
-  choice++;
-  pl_take(mx); st_copy(source, sizeof source, full); why[0] = 0; pl_give(mx);
+  pl_take(mx); choice++; st_copy(source, sizeof source, full); why[0] = 0; pl_give(mx);
   pl_give(putting);
   if (full[0]) { busy = 1; wanted = 1; }
   return 0;
@@ -238,9 +237,34 @@ const char *tv_usb(void)
   else if (!(t = pl_read_all(s->path, &n, LIST_MOST))) e = "The file on the USB stick cannot be read.";
   else e = new_list(t, n, "usb");
   pl_free(t); pl_free(s);
-  if (!e) { st_buf b; choice++; sb_init(&b); store_write("source.txt", &b); sb_free(&b); pl_take(mx); source[0] = 0; why[0] = 0; pl_give(mx); }      /* or the address would bring back the old one */
+  if (!e) { st_buf b; sb_init(&b); store_write("source.txt", &b); sb_free(&b); pl_take(mx); choice++; source[0] = 0; why[0] = 0; pl_give(mx); }      /* or the address would bring back the old one */
   pl_give(putting);
   return e;
+}
+
+/* takes out of the log what is nobody's business: network addresses, and what lay in memory at a crash. The new length */
+static u32 unnamed(char *t)
+{
+  char *from = t, *to = t;
+  while (*from) {
+    char *e = from;
+    while (*e && *e != '\n') e++;
+    if (*e) *e++ = 0;
+    if (!st_find(from, "[crash] stack") && !st_find(from, "[crash] r0")) {
+      while (*from) {
+        char *p = from;
+        int dots = 0;
+        while (st_isdigit(*p) || (*p == '.' && st_isdigit(p[1]))) dots += *p++ == '.';
+        if (dots == 3) { *to++ = '#'; from = p; }
+        else if (p > from) { memmove(to, from, (u32)(p - from)); to += p - from; from = p; }
+        else *to++ = *from++;
+      }
+      *to++ = '\n';
+    }
+    from = e;
+  }
+  *to = 0;
+  return (u32)(to - t);
 }
 
 const char *tv_report(void)
@@ -250,12 +274,12 @@ const char *tv_report(void)
   const char *e = 0;
   u32 n = 0;
   if (!s) return "Not enough memory.";
-  pl_log("report: version " ST_VERSION ", settings: quality %d, decoder %d, stands %d, zoom %d; %u channels", g_set.quality, g_set.decoder, g_set.stands, g_set.zoom, now.n);
+  pl_log("report: version " ST_VERSION ", settings: quality %d, decoder %d, stands %d, zoom %d", g_set.quality, g_set.decoder, g_set.stands, g_set.zoom);
   pl_list("", on_drive, s);
   st_fmt(p, sizeof p, "%s\\app.log", g_data);
   if (!s->dir[0]) e = "There is no USB stick.";
   else if (!(t = pl_read_all(p, &n, 2u << 20))) e = "The report cannot be read.";
-  else { st_fmt(p, sizeof p, "%s\\UpaTV-report.txt", s->dir); if (pl_write_all(p, t, n)) e = "The report cannot be written to the USB stick."; }
+  else { n = unnamed(t); st_fmt(p, sizeof p, "%s\\UpaTV-report.txt", s->dir); if (pl_write_all(p, t, n)) e = "The report cannot be written to the USB stick."; }
   pl_free(t); pl_free(s);
   return e;
 }

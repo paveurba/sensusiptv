@@ -21,7 +21,7 @@ Plays your own IPTV playlist (M3U) on a Volvo Sensus head unit with IHU 3.2. An 
 
 HLS (`.m3u8`) over `http` or `https`, with H.264 pictures and AAC sound in MPEG-TS pieces. Not H.265, AC-3, fMP4 or encrypted channels: the app says which it is.
 
-Standard channels (576 lines) are decoded by the app and are the safe choice. HD goes to the car's own decoder and is shown at half its size, which is still more than the screen has. It froze in 0.1.1; whether 0.2.0 is better has not been tried in a car yet.
+Standard channels (576 lines) are decoded by the app and are the safe choice. HD goes to the car's own decoder and is shown at half its size, which is still more than the screen has. It froze at times up to 0.2.1; whether 0.2.2 has cured that has not been tried in a car yet.
 
 ## Installing
 
@@ -38,7 +38,7 @@ You need Python 3.9 or newer and `pip install ziglang`. The tests also need ffmp
     python build.py package                 build/pkg, the folder for a unit
     python build.py host                    the core for this computer (Mac or Windows)
     python tools/preview.py my.m3u8         the app in a window, with picture and sound
-    python tests/test_core.py               tests; also test_screens.py, test_halve.py and test_decoder.py
+    python tests/test_core.py               tests; also test_screens.py, test_halve.py, test_flow.py and test_decoder.py
 
 Playlists are ignored by git here. Never commit one.
 
