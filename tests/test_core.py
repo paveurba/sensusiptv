@@ -22,7 +22,7 @@ def ok(cond, why=""):
         raise AssertionError(why)
 
 
-NAMES = ["plain", "moved", "choice", "refused", "sealed", "recording", "page", "h265", "holes"]
+NAMES = ["plain", "moved", "choice", "refused", "sealed", "recording", "page", "h265", "holes", "half", "liar", "dots"]
 
 
 class Rig:
@@ -152,7 +152,7 @@ def next_pause_stop():
 @case
 def says_why_not():
     r = Rig()
-    for n, w in (("refused", "refuses this channel (403)"), ("sealed", "encrypted"), ("page", "no list of pieces")):
+    for n, w in (("refused", "refuses this channel (403)"), ("sealed", "encrypted"), ("half", "encrypted"), ("page", "no list of pieces")):
         r.play(n)
         r.fails(w)
     r.play("h265"); r.going()
@@ -164,6 +164,32 @@ def says_why_not():
 def over_holes():
     r = Rig()
     r.play("holes"); r.going(9000, 40)
+    r.close()
+
+
+@case
+def odd_lists():                                       # wrong lengths, and addresses with dots
+    r = Rig()
+    r.play("dots"); r.going()
+    ok(not [a for a in r.s.asked if ".." in a], r.s.asked)
+    r.play("liar"); r.going(12000, 30)
+    ok(r.c.post("source", url=r.s.url + "?list")["ok"])
+    r.c.until(lambda: not r.c.state()["busy"], 5, "busy"); ok(r.c.state()["why"] == "", r.c.state()["why"])
+    r.close()
+
+
+@case
+def takes_only_what_is_good():
+    r = Rig()
+    for v in ("4294967295", "3", "-1", "x"):
+        ok(not r.c.post("set", key="quality", value=v)["ok"], v)
+    r.s.playlist = "#EXTM3U\n" + " \n" * 1500000 + "  http://x/1\r\n\thttp://x/2"
+    r.c.post("refresh"); r.c.until(lambda: r.c.state()["channels"] == 2, 10, "the list with much space")
+    d = os.path.join(r.c.root, "UH1"); os.makedirs(d)
+    open(os.path.join(d, "a.m3u"), "w").write("#EXTM3U\n" + "http://x/1\n" * 3)
+    r.c.post("source", url=r.s.url + "/slow.m3u"); time.sleep(.6); ok(r.c.post("usb")["ok"])
+    time.sleep(3)
+    ok(r.c.state()["channels"] == 3, "a late answer took the place of the USB stick's list")
     r.close()
 
 
@@ -187,7 +213,7 @@ def run(f):
 if __name__ == "__main__":
     pieces(), pieces("h265")
     todo = [c for c in CASES if len(sys.argv) < 2 or c.__name__ in sys.argv[1:]]
-    with ThreadPoolExecutor(9) as pool:
+    with ThreadPoolExecutor(11) as pool:
         got = list(pool.map(run, todo))
     print("\n".join(g[0] for g in got))
     sys.exit(not all(g[1] for g in got))

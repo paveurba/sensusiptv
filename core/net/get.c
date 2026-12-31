@@ -3,22 +3,42 @@
 #include "platform/platform.h"
 #include "net/net.h"
 
+/* "/a/b/../c/./d?x" is "/a/c/d?x"; p: where the path begins */
+static void undot(char *p)
+{
+  char *from = p, *to = p;
+  while (*from == '/') {
+    char *e = from + 1;
+    u32 n;
+    while (*e && *e != '/' && *e != '?' && *e != '#') e++;
+    n = (u32)(e - from);
+    if (n == 2 && from[1] == '.') { if (*e != '/') *to++ = '/'; }
+    else if (n == 3 && from[1] == '.' && from[2] == '.') { while (to > p && *--to != '/') {} if (*e != '/') *to++ = '/'; }
+    else { memmove(to, from, n); to += n; }
+    from = e;
+  }
+  memmove(to, from, st_len(from) + 1);
+}
+
 int url_join(const char *base, const char *ref, char *out, u32 cap)
 {
   u32 n = 0, host, last;
   if (st_istarts(ref, "http://") || st_istarts(ref, "https://")) { st_copy(out, cap, ref); return st_len(ref) < cap ? 0 : -1; }
   while (base[n] && base[n] != ':') n++;
   if (base[n] != ':' || base[n + 1] != '/' || base[n + 2] != '/') return -1;
+  host = 0;
   if (ref[0] == '/' && ref[1] == '/') last = n + 1;
   else {
     for (host = n + 3; base[host] && base[host] != '/' && base[host] != '?' && base[host] != '#'; host++) {}
     last = host;
-    if (ref[0] != '/') for (n = host; base[n] && base[n] != '?' && base[n] != '#'; n++) if (base[n] == '/') last = n + 1;
+    if (ref[0] == '?') while (base[last] && base[last] != '?' && base[last] != '#') last++;
+    else if (ref[0] != '/') for (n = host; base[n] && base[n] != '?' && base[n] != '#'; n++) if (base[n] == '/') last = n + 1;
   }
   if (last + st_len(ref) + 2 > cap) return -1;
   memmove(out, base, last);
-  if (ref[0] != '/' && out[last - 1] != '/') out[last++] = '/';
+  if (ref[0] != '/' && (ref[0] == '?' ? last == host : out[last - 1] != '/')) out[last++] = '/';
   st_copy(out + last, cap - last, ref);
+  if (host) undot(out + host);
   return 0;
 }
 

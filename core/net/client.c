@@ -23,13 +23,13 @@ int hc_to(hc *c, const char *base)
   char host[200];
   u32 n = 0, port = 443;
   int plain = 0;
-  if (st_starts(base, "https://")) base += 8;
-  else if (g_plain && st_starts(base, "http://")) { base += 7; plain = 1; port = 80; }
+  if (st_istarts(base, "https://")) base += 8;
+  else if (g_plain && st_istarts(base, "http://")) { base += 7; plain = 1; port = 80; }
   else { st_copy(c->err, sizeof c->err, "this address is not a secure one"); return -1; }
-  while (*base && *base != ':' && *base != '/' && n + 1 < sizeof host) host[n++] = *base++;
+  while (*base && *base != ':' && *base != '/' && *base != '?' && *base != '#' && n + 1 < sizeof host) host[n++] = *base++;
   host[n] = 0;
   if (*base == ':') for (base++, port = 0; st_isdigit(*base) && port < 65536; base++) port = port * 10 + (u32)(*base - '0');
-  if (!n || (*base && *base != '/') || !port || port > 65535) { st_copy(c->err, sizeof c->err, "this address cannot be read"); return -1; }
+  if (!n || (*base && *base != '/' && *base != '?' && *base != '#') || !port || port > 65535) { st_copy(c->err, sizeof c->err, "this address cannot be read"); return -1; }
   if (c->sock >= 0 && (!st_ieq(host, c->host) || port != c->port || plain != c->plain)) hc_close(c);
   st_copy(c->host, sizeof c->host, host); c->port = (u16)port; c->plain = plain;
   return 0;

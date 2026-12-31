@@ -53,7 +53,12 @@ class Station:
         p = path.strip("/").split("/")
         name = p[1] if len(p) > 1 else ""
         now = int((time.time() - self.began) / SEC)
-        if path == "/list.m3u" and self.playlist is not None:
+        if path == "/slow.m3u":
+            time.sleep(2.5)
+            code, body = 200, b"#EXTM3U\n#EXTINF:0,Late\nhttp://x/1\n"
+        elif path == "/" and self.playlist is not None and "list" in h.path:
+            code, body = 200, self.playlist.encode()
+        elif path == "/list.m3u" and self.playlist is not None:
             code, body = 200, self.playlist.encode()
         elif p[0] == "moved":
             code, more = 302, {"Location": "/live/%s/index.m3u8?key=1" % name}
@@ -65,12 +70,18 @@ class Station:
                 body = "#EXTM3U\n" + "".join("#EXT-X-STREAM-INF:BANDWIDTH=%d,RESOLUTION=%s\n%s/index.m3u8\n" % x for x in ((9000, "1920x1080", "hd"), (3000, "1024x576", "sd"), (500, "640x360", "low")))
             elif name == "sealed":
                 body = head + '#EXT-X-KEY:METHOD=AES-128,URI="k"\n#EXTINF:2,\n0.ts\n'
+            elif name == "half":
+                body = head + '#EXT-X-KEY:METHOD=AES-128,URI="k"\n#EXTINF:2,\n0.ts\n#EXT-X-KEY:METHOD=NONE\n#EXTINF:2,\n1.ts\n'
             elif name == "recording":
                 body = head + "".join("#EXTINF:2.0,\n%d.ts\n" % i for i in range(3)) + "#EXT-X-ENDLIST\n"
             elif name == "page":
                 body = "<html>no</html>"
             else:
                 body = head + "#EXT-X-MEDIA-SEQUENCE:%d\r\n" % (now - 5) + "".join("#EXTINF:2.000000,\r\n/live/%s/%d.ts?t=a%%20b\r\n" % (name, i) for i in range(now - 5, now + 1))
+            if name == "liar":
+                body = body.replace("DURATION:2", "DURATION:100000").replace("EXTINF:2.0", "EXTINF:900.0")
+            if name == "dots":
+                body = body.replace("/live/dots/", "../dots/x/.././")
             code, body = 200, body.encode()
         elif p[0] == "live" and p[-1].endswith(".ts"):
             i = int(p[-1][:-3])

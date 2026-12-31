@@ -6,6 +6,7 @@
 #include "platform/platform.h"
 
 #define LIST_MOST (6u << 20)
+#define CHANNELS 40000
 #define GROUPS 250
 #define FAV_MOST 300
 static const char FAV[] = "*";                        /* the group of the favourites */
@@ -13,7 +14,8 @@ static const char FAV[] = "*";                        /* the group of the favour
 typedef struct { const char *n, *g, *u; } entry;      /* into text */
 typedef struct { char *text; entry *c; u32 n; struct { const char *g; u32 n; } group[GROUPS]; u32 groups; } table;
 
-static pl_mutex mx;
+static pl_mutex mx, putting;                          /* putting: held while a playlist takes the place of another, with its files */
+static u32 choice;                                    /* changes when the user takes another playlist: one that is still on its way is dropped */
 static table now;
 static u32 serial = 1;                                /* changes with the table */
 static char source[URL_MOST], why[200], from[20];     /* from: "usb" or "url" */
@@ -36,7 +38,8 @@ static int read_list(char *text, table *t)
   u32 room = 0, i;
   memset(t, 0, sizeof *t);
   if ((u8)l[0] == 0xEF && (u8)l[1] == 0xBB && (u8)l[2] == 0xBF) l += 3;
-  for (e = l; *e; e++) if ((e == l || e[-1] == '\n' || e[-1] == '\r') && (*e == 'h' || *e == 'H' || *e == ' ' || *e == '\t')) room++;
+  for (e = l; *e; e++) if (e == l || e[-1] == '\n' || e[-1] == '\r') { while (*e == ' ' || *e == '\t') e++; if (st_istarts(e, "http")) room++; if (!*e) break; }
+  if (room > CHANNELS) { room = CHANNELS; pl_log("tv: only the first %u channels are taken", room); }
   t->text = text;
   t->c = room ? pl_alloc(room * sizeof *t->c) : 0;
   for (; t->c && *l; l = e) {
@@ -106,16 +109,20 @@ static void fetch(void)
   static hc c;
   static char url[URL_MOST], at[HC_URL], t[200];
   st_buf b;
+  u32 mine;
   const char *e = 0;
   hc_init(&c, 20000, 0, 0);
   sb_init(&b);
-  pl_take(mx); st_copy(url, sizeof url, source); pl_give(mx);
+  pl_take(mx); st_copy(url, sizeof url, source); mine = choice; pl_give(mx);
   if (!url[0]) return;
   if (hc_get(&c, url, at, sizeof at)) { st_fmt(t, sizeof t, "The playlist cannot be fetched: %s.", c.err); e = t; }
   else if (c.status != 200) { st_fmt(t, sizeof t, "The playlist cannot be fetched: the server says %u.", c.status); e = t; }
   else if (hc_body(&c, &b, LIST_MOST)) { st_fmt(t, sizeof t, "The playlist cannot be fetched: %s.", c.err); e = t; }
   hc_close(&c);
+  pl_take(putting);
+  if (mine != choice) { pl_give(putting); sb_free(&b); pl_log("tv: another playlist was chosen meanwhile"); return; }
   if (!e) e = new_list(b.p, b.len, "url");
+  pl_give(putting);
   sb_free(&b);
   pl_log("tv: playlist fetched: %s", e ? "no" : "yes");      /* the reason may name something */
   say(e ? e : "");
@@ -139,7 +146,7 @@ static char *copy_of(const char *s) { char *p = pl_alloc(st_len(s) + 1); if (p) 
 void tv_start(void)
 {
   char p[340], *t, *l, *e;
-  mx = pl_mutex_new();
+  mx = pl_mutex_new(); putting = pl_mutex_new();
   if ((t = store_read("source.txt")) != 0) { store_get(t, "url", source, sizeof source); pl_free(t); }
   if ((t = store_read("favourites.txt")) != 0) {
     for (l = t; *l && favs < FAV_MOST; l = e) {
@@ -188,10 +195,13 @@ const char *tv_source(const char *url)
   for (p = full; *p; p++) if ((u8)*p <= ' ') return "There is a space in the address.";
   sb_init(&b);
   sb_fmt(&b, "url %s\n", full);
+  pl_take(putting);
   bad = store_write("source.txt", &b);
   sb_free(&b);
-  if (bad) return "It cannot be saved.";
+  if (bad) { pl_give(putting); return "It cannot be saved."; }
+  choice++;
   pl_take(mx); st_copy(source, sizeof source, full); why[0] = 0; pl_give(mx);
+  pl_give(putting);
   if (full[0]) { busy = 1; wanted = 1; }
   return 0;
 }
@@ -221,13 +231,15 @@ const char *tv_usb(void)
   char *t = 0;
   u32 n = 0;
   if (!s) return "Not enough memory.";
+  pl_take(putting);
   pl_list("", on_drive, s);
   if (!s->dir[0]) e = "There is no USB stick.";
   else if (!s->path[0]) e = "There is no .m3u or .m3u8 file on the USB stick. It has to be outside of any folder.";
   else if (!(t = pl_read_all(s->path, &n, LIST_MOST))) e = "The file on the USB stick cannot be read.";
   else e = new_list(t, n, "usb");
   pl_free(t); pl_free(s);
-  if (!e) { st_buf b; sb_init(&b); store_write("source.txt", &b); sb_free(&b); pl_take(mx); source[0] = 0; why[0] = 0; pl_give(mx); }      /* or the address would bring back the old one */
+  if (!e) { st_buf b; choice++; sb_init(&b); store_write("source.txt", &b); sb_free(&b); pl_take(mx); source[0] = 0; why[0] = 0; pl_give(mx); }      /* or the address would bring back the old one */
+  pl_give(putting);
   return e;
 }
 

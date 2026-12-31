@@ -142,13 +142,14 @@ static const char *read_list(hc *c, const char *url, list *o)
     else if (st_starts(l, "#EXT-X-TARGETDURATION:")) o->target = seconds_ms(l + 22);
     else if (st_starts(l, "#EXT-X-DISCONTINUITY") && l[20] != '-') jump = 1;
     else if (st_starts(l, "#EXT-X-ENDLIST")) o->done = 1;
-    else if (st_starts(l, "#EXT-X-KEY:")) sealed = !st_find(l, "METHOD=NONE");
+    else if (st_starts(l, "#EXT-X-KEY:")) sealed |= !st_find(l, "METHOD=NONE");
     else if (st_starts(l, "#EXT-X-MAP:")) other = 1;
     else if (*l && *l != '#' && o->n < SEGS) { o->seg[o->n].uri = l; o->seg[o->n].ms = ms ? ms : o->target; o->seg[o->n++].jump = jump; jump = 0; ms = 0; }
   }
   if (sealed) return "This channel is encrypted. That cannot be played here.";
   if (other) return "This channel comes in a form (fMP4) that cannot be played here.";
   if (o->target < 1000) o->target = 1000;
+  if (o->target > 20000) o->target = 20000;            /* only says how often to ask */
   return 0;
 }
 
@@ -189,7 +190,7 @@ static int hand_over(u32 e, u8 *p, u32 n, u32 at, int tag, int first, int last)
     pcm_where(&w);
     pl_take(mx);
     if (e != epoch) { pl_give(mx); pl_free(p); return 0; }
-    if (pc_in - pc_out < PIECES && pc_bytes + n <= PIECE_BYTES && (w.tag != tag || w.epoch != e || at < w.ms + AHEAD)) {
+    if (pc_in - pc_out < PIECES && pc_bytes + n <= PIECE_BYTES && (w.tag != tag || w.epoch != e || w.dry || at < w.ms + AHEAD)) {
       u32 i = pc_in % PIECES;
       piece[i].p = p; piece[i].n = n; piece[i].epoch = e; piece[i].at = at; piece[i].tag = tag; piece[i].first = first; piece[i].last = last;
       pc_bytes += n; pc_in++;

@@ -44,7 +44,7 @@ void settings_load(void)
 {
   char *t = store_read("settings.txt"), v[20];
   u32 i, n;
-  for (i = 0; i < COUNT; i++) if (store_get(t, ALL[i].key, v, sizeof v) && st_parse_u32(v, &n) && (int)n <= ALL[i].most) *ALL[i].at = (int)n;
+  for (i = 0; i < COUNT; i++) if (store_get(t, ALL[i].key, v, sizeof v) && st_parse_u32(v, &n) && n <= (u32)ALL[i].most) *ALL[i].at = (int)n;
   pl_free(t);
 }
 
@@ -53,7 +53,7 @@ const char *settings_put(const char *key, const char *value)
   st_buf b;
   u32 i, n;
   for (i = 0; i < COUNT && !st_eq(ALL[i].key, key); i++) {}
-  if (i == COUNT || !st_parse_u32(value, &n) || (int)n > ALL[i].most) return "There is no such setting.";
+  if (i == COUNT || !st_parse_u32(value, &n) || n > (u32)ALL[i].most) return "There is no such setting.";
   *ALL[i].at = (int)n;
   sb_init(&b);
   for (i = 0; i < COUNT; i++) sb_fmt(&b, "%s %d\n", ALL[i].key, *ALL[i].at);
