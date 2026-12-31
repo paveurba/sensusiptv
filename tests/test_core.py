@@ -93,6 +93,9 @@ def from_usb():
     os.makedirs(d)
     ok(".m3u8 file" in r.c.post("usb")["error"])
     open(os.path.join(d, "my.M3U8"), "w").write("#EXTM3U\n#EXTINF:0,One\nhttp://x/1\n")
+    ok(r.c.post("report")["ok"])
+    t = open(os.path.join(d, "UpaTV-report.txt")).read()
+    ok("report: version" in t and "http" not in t and str(r.s.s.server_port) not in t, "the report: " + t)
     ok(r.c.post("usb")["ok"] and r.c.state()["channels"] == 1 and r.c.state()["source"] == "")
     r.close()
 

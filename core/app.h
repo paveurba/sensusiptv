@@ -45,6 +45,7 @@ const char *tv_list(const char *group, const char *words, u32 start, u32 size, s
 const char *tv_source(const char *url);               /* the address of the playlist; it is fetched now and at each start. "": none */
 const char *tv_refresh(void);
 const char *tv_usb(void);                             /* the first playlist on a USB stick */
+const char *tv_report(void);                          /* the log onto a USB stick */
 const char *tv_favourite(u32 k, u32 serial, int on);
 /* The channels of a list around number k into `to`, at most `most`. *at: where k is. How many; 0 with *e */
 int tv_queue(u32 k, u32 serial, const char *group, const char *words, channel *to, int most, int *at, const char **e);

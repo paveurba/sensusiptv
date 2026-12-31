@@ -6,17 +6,27 @@
     {
       "id": "0x0000005C",
       "name": "UpaTV",
-      "version": "0.2.0",
-      "versionCode": 3,
+      "version": "0.2.1",
+      "versionCode": 4,
       "summary": "IPTV player for your own M3U playlist",
       "author": "Paveurba",
-      "url": "packages/0x0000005C-0.2.0.zip",
-      "size": 754209,
-      "sha256": "252db4ae1b75b6c9762d5304a4fa2c8113073de9527c27973a7d79a7f2a3ff69",
+      "url": "packages/0x0000005C-0.2.1.zip",
+      "size": 755146,
+      "sha256": "787ea81cb0b8ecf40a06af5104f9a6de0390da6cbc9020c2f21f551226a1d283",
       "ihu": [
         "3.2"
       ],
       "versions": [
+        {
+          "version": "0.2.0",
+          "versionCode": 3,
+          "url": "packages/0x0000005C-0.2.0.zip",
+          "size": 754209,
+          "sha256": "252db4ae1b75b6c9762d5304a4fa2c8113073de9527c27973a7d79a7f2a3ff69",
+          "ihu": [
+            "3.2"
+          ]
+        },
         {
           "version": "0.1.1",
           "versionCode": 2,

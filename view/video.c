@@ -343,7 +343,7 @@ static void decoder(void *unused)
   static vpic v;
   wchar_t w[320];
   int open = NOTHING, bad = 0, gate = 1, tries = 0, caught = 0, car = -1, slow = 0, wish = -1, own_bad = 0, held = 0;      /* car: 1 its decoder can be used, 0 not, -1 not looked at yet */
-  u32 opened = 0, came = 0, used = 0, epoch = 0, passed = 0, slow_at = 0, left_out = 0;
+  u32 opened = 0, came = 0, used = 0, epoch = 0, passed = 0, slow_at = 0, left_out = 0, told_at = 0;
   (void)unused;
   touch_stack(OWN_STACK_PAGES);
   player_pictures(PIC_OK);
@@ -357,6 +357,11 @@ static void decoder(void *unused)
       if (wish == 2 && car == 0) { held = 0; mark(0); car = -1; }      /* chosen by hand: tried once more, whatever was before */
     }
     if (player_dared()) { LOG("[video] the user wants it to be tried again"); own_bad = slow = tries = 0; player_pictures(PIC_OK); player_act("again"); }
+    if (open == CARS && GetTickCount() - told_at > 30000) {
+      static u32 f, o, s, l;
+      if (told_at) LOG("[video] in %u ms: %u pictures given, %u came out, %u shown, %u late, %u left out; %u wait", GetTickCount() - told_at, fed - f, pictures - o, shown_n - s, late_n - l, left_out, vq_waiting());
+      told_at = GetTickCount(); f = fed; o = pictures; s = shown_n; l = late_n;
+    }
     if (open == CARS) {
       if (marked && pictures - came >= 30 && GetTickCount() - opened > 5000) mark(0);
       if (fed >= 40 && pictures == came && GetTickCount() - opened > 6000) { LOG("[video] %u pictures went in and none has come out", fed); shut(); mark(0); open = NOTHING; car = 0; }
@@ -393,6 +398,7 @@ static void decoder(void *unused)
     if (gate) caught = 0; else if (p.begun && behind < 200) caught = 1;
     if (behind > (caught ? 700 : 6000) && !whole) {    /* it does not keep up: from the next whole picture on */
       gate = 1; late_n++;
+      if (open == CARS) LOG("[video] the car's decoder is %u ms behind: the picture stands until the next whole one", (u32)behind);
       if (open == OWN && caught) {
         if (GetTickCount() - slow_at > 60000) slow = 0;
         if (!slow++) slow_at = GetTickCount();

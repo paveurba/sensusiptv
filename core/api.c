@@ -104,6 +104,7 @@ static const char *post(const char *path, const char *q, int *known)
   if (IS("favourite")) return tv_favourite((u32)number(q, "k", 0), (u32)number(q, "s", 0), number(q, "on", 1));
   if (IS("source")) { query(q, "url", a, sizeof a); return tv_source(a); }
   if (IS("usb")) return tv_usb();
+  if (IS("report")) return tv_report();
   if (IS("refresh")) return tv_refresh();
   if (IS("set")) { query(q, "key", b, sizeof b); query(q, "value", c, sizeof c); return settings_put(b, c); }
 #ifndef ST_IHU

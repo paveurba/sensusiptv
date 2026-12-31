@@ -28,6 +28,9 @@ Item {
             T { width: parent.width; kind: "small"; wrapMode: Text.Wrap; text: pg.s && !pg.s.stands ? "Off: the picture also shows while driving. The driver must not watch then." : "Sound only, from when the car reports that it drives until it stands again." }
             T { kind: "head"; text: "Show the channel on the driver display" }
             Chips { width: 300; tag: "display"; names: ["No", "Yes"]; chosen: pg.s ? pg.s.display : 1; onPicked: pg.put("display", n) }
+            T { kind: "head"; text: "If something does not work" }
+            Btn { objectName: "report"; label: "Save a report to USB"; onClicked: app.send("report", function (r) { if (r && r.ok) app.say("UpaTV-report.txt was written to the USB stick.") }) }
+            T { width: parent.width; kind: "small"; wrapMode: Text.Wrap; text: "It says how fetching and decoding went, without channels or addresses." }
             T { width: parent.width; kind: "small"; wrapMode: Text.Wrap; lineHeight: 1.15
                 text: "UpaTV " + (app.st ? app.st.version : "") + ". It has no channels of its own: use playlists you have the right to watch. It uses the car's internet connection; an hour takes about 0.6 GB in standard quality and up to 3 GB in HD. The playlist is kept in the car.\nGPL 3.0, made from aaayd's Plex client for Sensus. Icons: Google (Apache 2.0). Picture decoder: FFmpeg (LGPL 2.1), TLS: BearSSL (MIT)." }
         }

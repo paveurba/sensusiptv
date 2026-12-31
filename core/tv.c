@@ -243,6 +243,23 @@ const char *tv_usb(void)
   return e;
 }
 
+const char *tv_report(void)
+{
+  stick *s = pl_alloc(sizeof *s);
+  char p[340], *t = 0;
+  const char *e = 0;
+  u32 n = 0;
+  if (!s) return "Not enough memory.";
+  pl_log("report: version " ST_VERSION ", settings: quality %d, decoder %d, stands %d, zoom %d; %u channels", g_set.quality, g_set.decoder, g_set.stands, g_set.zoom, now.n);
+  pl_list("", on_drive, s);
+  st_fmt(p, sizeof p, "%s\\app.log", g_data);
+  if (!s->dir[0]) e = "There is no USB stick.";
+  else if (!(t = pl_read_all(p, &n, 2u << 20))) e = "The report cannot be read.";
+  else { st_fmt(p, sizeof p, "%s\\UpaTV-report.txt", s->dir); if (pl_write_all(p, t, n)) e = "The report cannot be written to the USB stick."; }
+  pl_free(t); pl_free(s);
+  return e;
+}
+
 /* ---- looking for a name: small letters, and those of Latvian, Lithuanian and Estonian without their marks ---- */
 static u32 next_letter(const char **s)
 {

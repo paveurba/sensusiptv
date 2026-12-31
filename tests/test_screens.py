@@ -57,7 +57,7 @@ def main():
         v.place(False)
         v.tap("bar:stop"); ok(v.until(lambda: not v.find("bar:stop")), "the bar stays")
         v.tap("group:Sports"); v.tap("row:Sealed"); ok(v.until(lambda: v.says("encrypted")), v.texts()); cut("failed"); v.picture("failed")
-        v.tap("stop"); v.tap("back"); v.tap("settings"); v.picture("settings"); cut("settings")
+        v.tap("stop"); v.tap("back"); v.tap("settings"); v.tap("report"); ok(v.until(lambda: v.says("There is no USB stick")), v.texts()); v.picture("settings"); cut("settings")
         v.tap("stands:No") if v.find("stands:No") else c.post("set", key="stands", value=0)
         ok(c.state()["set"]["stands"] == 0)
         w = [x for x in v.warnings if "Behavior" not in x]
