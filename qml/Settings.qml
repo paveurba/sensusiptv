@@ -23,9 +23,9 @@ Item {
             T { kind: "head"; text: "Decoder for the picture" }
             Chips { width: parent.width; tag: "decoder"; names: ["Automatic", "The app's", "The car's"]; chosen: pg.s ? pg.s.decoder : 0; onPicked: pg.put("decoder", n) }
             T { width: parent.width; kind: "small"; wrapMode: Text.Wrap; text: ["The app's own for standard pictures, the car's for HD.", "Only the app's own. HD will stutter.", "The car's. If it does not work, the app's own takes over."][pg.s ? pg.s.decoder : 0] }
-            T { kind: "head"; text: "Picture only while the car stands" }
-            Chips { width: 300; tag: "stands"; names: ["No", "Yes"]; chosen: pg.s ? pg.s.stands : 1; onPicked: pg.put("stands", n) }
-            T { width: parent.width; kind: "small"; wrapMode: Text.Wrap; text: pg.s && !pg.s.stands ? "Off: the picture also shows while driving. The driver must not watch then." : "Sound only, from when the car reports that it drives until it stands again." }
+            T { kind: "head"; text: "Picture while the car moves" }
+            Chips { width: 380; tag: "stands"; names: ["Always", "Passengers"]; chosen: pg.s ? pg.s.stands : 1; onPicked: pg.put("stands", n) }
+            T { width: parent.width; kind: "small"; wrapMode: Text.Wrap; text: pg.s && !pg.s.stands ? "Always: the picture also shows while driving. The driver must not watch it." : "While the car moves there is sound only, until a passenger taps \"I'm not the driver\". That is asked once per drive: again after the car has stood for 10 minutes." }
             T { kind: "head"; text: "Show the channel on the driver display" }
             Chips { width: 300; tag: "display"; names: ["No", "Yes"]; chosen: pg.s ? pg.s.display : 1; onPicked: pg.put("display", n) }
             T { kind: "head"; text: "If something does not work" }

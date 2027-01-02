@@ -26,7 +26,14 @@
 static pl_mutex mx;
 static channel *q; static int q_n, q_i;
 static volatile u32 epoch;                             /* grows with each start and stop */
-static volatile int paused, parked_ = -1, pictures = PIC_NONE, dared, ours, lost_ours, too_slow;
+static volatile int paused, pictures = PIC_NONE, dared, ours, lost_ours, too_slow;
+/* whether the car drives, and whether a passenger said they are not the driver. That is asked once per drive: it holds through short
+ * stops, and ends when the car has stood for PARKED_LONG or the app ends. The car's thread, the video thread and the screens all use
+ * these, so only under car_mx. */
+static pl_mutex car_mx;
+static int parked_ = -1, passenger, stood_long;
+static u32 parked_since, drive = 1;                    /* drive: which drive an answer belongs to, so a late one cannot count for the next */
+#define PARKED_LONG (10u * 60u * 1000u)
 static u32 paused_at;
 static const u32 start_ms = 0;
 static enum { IDLE, OPENING, PLAYING, FAILED } state;
@@ -419,7 +426,7 @@ static void watcher(void *unused)
 void player_start(void)
 {
   char *t;
-  mx = pl_mutex_new();
+  mx = pl_mutex_new(); car_mx = pl_mutex_new();
   if ((t = store_read("sound.txt")) != 0) { store_get(t, "language", language, sizeof language); pl_free(t); }
   q = pl_alloc(QUEUE * sizeof *q);
   pcm_start();
@@ -481,7 +488,34 @@ const char *player_stream(int audio)
 
 /* ---- the unit's side ---- */
 void player_pictures(int s) { if (pictures != s) pl_log("player: pictures: %s", s == PIC_OK ? "can be shown" : s == PIC_NONE ? "not on this unit" : s == PIC_BAD ? "the decoder has failed" : "the decoder is left alone after a bad end"); pictures = s; }
-void player_parked(int p) { parked_ = p; }
+static void car_take(void) { if (car_mx) pl_take(car_mx); }      /* the car may speak before player_start */
+static void car_give(void) { if (car_mx) pl_give(car_mx); }
+static void stood(u32 t) { if (parked_ == 1 && !stood_long && t - parked_since >= PARKED_LONG) stood_long = 1; }  /* seen often, so the clock's wrap does not hide it */
+void player_parked(int p)
+{
+  int asks = 0;
+  car_take();
+  stood(pl_ticks());
+  if (p && parked_ != 1) { parked_since = pl_ticks(); stood_long = 0; }
+  if (!p && parked_ == 1 && stood_long) { drive++; asks = passenger; passenger = 0; }
+  parked_ = p;
+  car_give();
+  if (asks) pl_log("player: the car stood a long time: it asks again who watches");
+}
+#ifndef ST_IHU
+void player_stood_long(void) { car_take(); parked_since = pl_ticks() - PARKED_LONG; car_give(); }    /* for the tests */
+#endif
+const char *player_passenger(u32 d)
+{
+  int now, late;
+  car_take();
+  late = d != drive;
+  now = parked_ == 0 && !late && !passenger;
+  if (now) passenger = 1;
+  car_give();
+  if (now) pl_log("player: not the driver: pictures also while driving, for this drive");
+  return late ? "The car has stood a long time: please say it again." : 0;
+}
 void player_sound(int o)
 {
   int again = 0;
@@ -498,7 +532,13 @@ int player_wants_sound(void) { return (state == PLAYING || state == OPENING) && 
 void player_slow(void) { too_slow = 1; }
 int player_dared(void) { int d = dared; dared = 0; return d; }
 int player_picture_on(void) { return state == PLAYING && player_is_parked() && pictures == PIC_OK && pic_w > 0; }
-int player_is_parked(void) { return !g_set.stands || parked_ != 0; }
+static int may_show(void) { stood(pl_ticks()); return !g_set.stands || parked_ != 0 || passenger; }     /* under car_mx */
+int player_is_parked(void)
+{
+  int r;
+  car_take(); r = may_show(); car_give();
+  return r;
+}
 int player_is_film(void) { return state == PLAYING; }
 void player_showing(player_now *n)
 {
@@ -513,14 +553,16 @@ void player_showing(player_now *n)
 void player_json(st_buf *b)
 {
   pcm_now w;
-  int i;
+  int i, car, view;
+  u32 d;
   if (!mx) { sb_str(b, "null"); return; }
+  car_take(); view = may_show(); car = parked_; d = drive; car_give();      /* one look, so the answer goes with the drive it was asked in */
   pl_take(mx);
   if (state == IDLE || q_i >= q_n) { pl_give(mx); sb_str(b, "null"); return; }
   pcm_where(&w);
   sb_fmt(b, "{\"state\":\"%s\",\"why\":", state == FAILED ? "failed" : paused ? "paused" : state == OPENING || w.epoch != epoch || !w.begun || w.dry ? "loading" : "playing"); sb_json(b, why); sb_str(b, ",\"note\":"); sb_json(b, note);
-  sb_fmt(b, ",\"ms\":%u,\"live\":%s,\"at\":%d,\"count\":%d,\"pictures\":%d,\"car\":\"%s\",\"view\":%s,\"w\":%d,\"h\":%d,\"lost\":%s,\"n\":", w.epoch == epoch && w.begun ? w.ms : 0, live ? "true" : "false", q_i, q_n, pictures,
-         parked_ < 0 ? "unknown" : parked_ ? "parked" : "driving", player_is_parked() ? "true" : "false", pic_w, pic_h, lost_ours ? "true" : "false");
+  sb_fmt(b, ",\"ms\":%u,\"live\":%s,\"at\":%d,\"count\":%d,\"pictures\":%d,\"car\":\"%s\",\"view\":%s,\"drive\":%u,\"w\":%d,\"h\":%d,\"lost\":%s,\"n\":", w.epoch == epoch && w.begun ? w.ms : 0, live ? "true" : "false", q_i, q_n, pictures,
+         car < 0 ? "unknown" : car ? "parked" : "driving", view ? "true" : "false", d, pic_w, pic_h, lost_ours ? "true" : "false");
   sb_json(b, q[q_i].n); sb_str(b, ",\"g\":"); sb_json(b, q[q_i].g);
   sb_fmt(b, ",\"sound\":%d,\"sounds\":[", want_sound >= 0 ? want_sound : sound_now);
   for (i = 0; i < sounds_n; i++) { if (i) sb_str(b, ","); sb_json(b, sounds[i].name); }

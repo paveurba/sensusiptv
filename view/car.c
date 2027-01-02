@@ -30,6 +30,7 @@ static void watch(void *unused)
     DWORD m[8] = { 32 };
     GlobalMemoryStatus(m);
     LOG("[car] memory in use %u%%, free %u of %u kB, address space free %u kB", m[1], m[3] >> 10, m[2] >> 10, m[7] >> 10);
+    player_is_parked();                                 /* notes a long stop before the clock can wrap, also with nothing on the screen */
     Sleep(120000);
   }
 }

@@ -61,6 +61,10 @@ const char *player_stream(int audio);                 /* which of the channel's 
 enum { PIC_OK, PIC_NONE, PIC_BAD, PIC_HELD };         /* pictures: can be shown; this unit has no decoder we can use; it failed; it is left alone after a bad end */
 void player_pictures(int state);
 void player_parked(int parked);                       /* 1: the car lets the driver use everything, 0: it does not. It speaks only when that changes: until then it counts as standing */
+const char *player_passenger(u32 drive);             /* someone tapped "I'm not the driver" during that drive (see player_json): pictures while driving too, for this drive */
+#ifndef ST_IHU
+void player_stood_long(void);                         /* tests: the car has stood long enough to ask again */
+#endif
 void player_sound(int ours);                          /* 1: the car's sound is ours, 0: another source has it, -1: it was asked for and not given */
 int player_wants_sound(void);                         /* the sound thread should have it and play */
 void player_slow(void);                               /* the unit cannot decode the pictures fast enough */
@@ -68,7 +72,7 @@ int player_dared(void);                               /* 1 and clears: the user 
 typedef struct { int kind; char title[160], group[160]; } player_now;     /* kind 0: nothing */
 void player_showing(player_now *n);                   /* for the driver display and the tile */
 int player_picture_on(void);                          /* 1: a picture belongs on the screen now */
-int player_is_parked(void);                           /* 1: pictures may be shown: the car stands, or the settings do not ask */
+int player_is_parked(void);                           /* 1: pictures may be shown: the car stands, the settings do not ask, or a passenger said so */
 int player_is_film(void);                             /* 1: a channel is open */
 #ifdef __cplusplus
 }

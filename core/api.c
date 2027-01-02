@@ -106,9 +106,10 @@ static const char *post(const char *path, const char *q, int *known)
   if (IS("usb")) return tv_usb();
   if (IS("report")) return tv_report();
   if (IS("refresh")) return tv_refresh();
+  if (IS("passenger")) return player_passenger((u32)number(q, "drive", 0));
   if (IS("set")) { query(q, "key", b, sizeof b); query(q, "value", c, sizeof c); return settings_put(b, c); }
 #ifndef ST_IHU
-  if (IS("test")) { int v = number(q, "parked", -1); if (v >= 0) player_parked(v); v = number(q, "ours", -1); if (v >= 0) player_sound(v); v = number(q, "pictures", -1); if (v >= 0) player_pictures(v); return 0; }
+  if (IS("test")) { int v = number(q, "parked", -1); if (v >= 0) player_parked(v); v = number(q, "ours", -1); if (v >= 0) player_sound(v); v = number(q, "pictures", -1); if (v >= 0) player_pictures(v); if (number(q, "long", 0)) player_stood_long(); return 0; }
 #endif
 #undef IS
   *known = 0;

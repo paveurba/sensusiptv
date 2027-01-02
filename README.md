@@ -15,7 +15,7 @@ Plays your own IPTV playlist (M3U) on a Volvo Sensus head unit with IHU 3.2. An 
 - **Groups, search and favourites.** Search finds `š` when you type `s`.
 - **Several languages**: Latvian first, then whatever you chose last.
 - **Full screen**: after some seconds only the picture stays; touch the screen for the buttons. **Whole**, **Larger** and **Fill** choose its size: the larger, the more is cut off at the sides.
-- **In the car**: next and previous channel with the steering wheel's buttons, the channel's name on the driver display. While driving there is only sound; the settings can change that. The driver must not watch while driving.
+- **In the car**: next and previous channel with the steering wheel's buttons, the channel's name on the driver display. While driving there is only sound until a passenger taps **I'm not the driver**: asked once per drive, and again after the car has stood for 10 minutes. The settings can also show the picture always. The driver must not watch while driving.
 
 ## What it can play
 

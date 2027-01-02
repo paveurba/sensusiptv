@@ -4,7 +4,7 @@ import QtQuick 2.0
 
 Item {
     id: pg
-    property var p: app.play || ({ state: "loading", why: "", note: "", ms: 0, live: true, at: 0, count: 0, pictures: 0, car: "unknown", view: true, w: 0, h: 0, lost: false, n: "", g: "", sound: 0 })
+    property var p: app.play || ({ state: "loading", why: "", note: "", ms: 0, live: true, at: 0, count: 0, pictures: 0, car: "unknown", view: true, drive: 0, w: 0, h: 0, lost: false, n: "", g: "", sound: 0 })
     property bool half: app.tile
     property bool stopped: p.state === "paused" || p.state === "failed"
     property bool picture: p.view && p.pictures === 0 && p.w > 0 && p.state !== "failed"
@@ -43,10 +43,11 @@ Item {
             MouseArea { objectName: "picture"; anchors.fill: parent; enabled: pg.picture && !pg.half && !pg.stopped; onClicked: pg.alone = true }
             Column {
                 visible: !pg.picture; width: parent.width - 60; anchors.centerIn: parent; spacing: 14
-                Ic { anchors.horizontalCenter: parent.horizontalCenter; name: pg.p.view ? "tv" : "directions_car"; size: pg.half ? 40 : 72; opacity: 0.6 }
+                Ic { anchors.horizontalCenter: parent.horizontalCenter; visible: !(pg.half && !pg.p.view); name: pg.p.view ? "tv" : "directions_car"; size: pg.half ? 40 : 72; opacity: 0.6 }
                 T { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.pixelSize: pg.half ? 19 : 25; color: pg.p.state === "failed" ? "#ffb4ab" : "#e3e3e3"
                     text: pg.p.state === "failed" ? pg.p.why : pg.p.pictures === 2 ? "The picture cannot be decoded here. The sound goes on." : pg.p.pictures === 3 ? "The last time, the app ended while the decoder was starting, so it is left alone. The sound goes on."
-                        : !pg.p.view ? "The picture shows when the car stands still. The sound goes on." : pg.p.note !== "" ? pg.p.note : "One moment..." }
+                        : !pg.p.view ? "The car is moving. The sound goes on; the picture is for passengers only." : pg.p.note !== "" ? pg.p.note : "One moment..." }
+                Btn { objectName: "passenger"; anchors.horizontalCenter: parent.horizontalCenter; visible: !pg.p.view && pg.p.state !== "failed"; height: pg.half ? 48 : 56; size_: pg.half ? 19 : 21; label: "I'm not the driver"; onClicked: { pg.wake(); app.send("passenger?drive=" + pg.p.drive) } }
                 Btn { objectName: "dare"; anchors.horizontalCenter: parent.horizontalCenter; visible: pg.p.pictures === 2 || pg.p.pictures === 3; height: 56; size_: 21; label: "Try anyway"; onClicked: pg.act("dare") }
             }
         }
